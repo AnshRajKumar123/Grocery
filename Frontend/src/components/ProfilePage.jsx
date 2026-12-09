@@ -31,6 +31,33 @@ import {
     ShieldAlert
 } from "lucide-react";
 
+// Matches TrackOrderPage.jsx real-time delivery status calculation
+function getLiveOrderStatus(order, now = new Date()) {
+    if (!order || order.status === "Cancelled") return "Cancelled";
+    if (order.status === "Completed" || order.status === "Delivered") {
+        return order.status;
+    }
+
+    const createdAt = new Date(order.createdAt);
+    const elapsedMins = (now - createdAt) / 60000;
+
+    let totalDuration = 35; // Standard default
+    if (order.deliveryType === "Fast") totalDuration = 25;
+
+    if (order.deliveryType === "Schedule" && order.scheduledDate && order.scheduledTime) {
+        const scheduledTarget = new Date(`${order.scheduledDate}T${order.scheduledTime}`);
+        const minsToTarget = (scheduledTarget - now) / 60000;
+
+        if (minsToTarget > 60) return "Processing";
+        if (minsToTarget > 0) return "In Transit";
+        return "Delivered";
+    }
+
+    if (elapsedMins >= totalDuration) return "Delivered";
+    if (elapsedMins >= 5) return "In Transit";
+    return "Processing";
+}
+
 export default function ProfilePage({
     user,
     onUpdateUser,
@@ -62,12 +89,23 @@ export default function ProfilePage({
     const [orders, setOrders] = useState([]);
     const [orderFilter, setOrderFilter] = useState("Processing");
     const [isLoadingOrders, setIsLoadingOrders] = useState(true);
+    const [currentTime, setCurrentTime] = useState(new Date());
 
     const [cancelOrderId, setCancelOrderId] = useState(null);
     const [cancelReason, setCancelReason] = useState("Changed my mind");
 
     useEffect(() => {
-        if (activeTab === "orders") fetchOrders();
+        if (activeTab === "orders") {
+            setCurrentTime(new Date());
+            fetchOrders();
+        }
+    }, [activeTab]);
+
+    // Keep order statuses synced in real time while viewing the Orders tab
+    useEffect(() => {
+        if (activeTab !== "orders") return;
+        const timer = setInterval(() => setCurrentTime(new Date()), 15000);
+        return () => clearInterval(timer);
     }, [activeTab]);
 
     const fetchOrders = async () => {
@@ -109,7 +147,7 @@ export default function ProfilePage({
         alert("Items added to your cart for reorder!");
     };
 
-    const handleViewInvoiceClick = (order) => {
+    const handleViewInvoiceClick = (order, liveStatus) => {
         const date = new Date(order.createdAt);
         const dateFormatted = `${date.getDate()} ${date.toLocaleString("default", { month: "short" })} ${date.getFullYear()} · ${date.getHours()}:${String(date.getMinutes()).padStart(2, "0")}`;
 
@@ -117,7 +155,7 @@ export default function ProfilePage({
             id: order.orderId,
             totalAmount: order.total,
             dateFormatted,
-            status: order.status,
+            status: liveStatus,
             customerName: name || user.name || "Customer",
             paymentMethod: order.paymentMethod || "Card / UPI (Fast Dispatch)",
             paymentLast4: order.paymentMethod === "Cash on Delivery" ? "" : "8237"
@@ -245,18 +283,23 @@ export default function ProfilePage({
         }
     };
 
-    const filteredOrders = orders.filter((o) => {
+    const ordersWithLiveStatus = orders.map((order) => ({
+        ...order,
+        liveStatus: getLiveOrderStatus(order, currentTime)
+    }));
+
+    const filteredOrders = ordersWithLiveStatus.filter((o) => {
         if (orderFilter === "Completed") {
-            return o.status === "Completed" || o.status === "Delivered";
+            return o.liveStatus === "Completed" || o.liveStatus === "Delivered";
         }
         if (orderFilter === "Processing") {
             return (
-                o.status === "Processing" ||
-                o.status === "In Transit" ||
-                o.status === "Confirmed"
+                o.liveStatus === "Processing" ||
+                o.liveStatus === "In Transit" ||
+                o.liveStatus === "Confirmed"
             );
         }
-        return o.status === orderFilter;
+        return o.liveStatus === orderFilter;
     });
 
     const cancelReasonOptions = [
@@ -686,128 +729,141 @@ export default function ProfilePage({
                                                 gap: 16
                                             }}
                                         >
-                                            {filteredOrders.map((order) => (
-                                                <div key={order._id} className="order-history-card">
-                                                    <div className="order-card-header">
-                                                        <div className="order-meta">
-                                                            <strong>Order #{order.orderId}</strong>
-                                                            <span className="order-date">
-                                                                {new Date(
-                                                                    order.createdAt
-                                                                ).toLocaleDateString()}
+                                            {filteredOrders.map((order) => {
+                                                const statusText = order.liveStatus;
+                                                const isDelivered =
+                                                    statusText === "Delivered" ||
+                                                    statusText === "Completed";
+
+                                                return (
+                                                    <div key={order._id} className="order-history-card">
+                                                        <div className="order-card-header">
+                                                            <div className="order-meta">
+                                                                <strong>Order #{order.orderId}</strong>
+                                                                <span className="order-date">
+                                                                    {new Date(
+                                                                        order.createdAt
+                                                                    ).toLocaleDateString()}
+                                                                </span>
+                                                            </div>
+                                                            <span
+                                                                className={`order-status-badge ${statusText
+                                                                    .toLowerCase()
+                                                                    .replace(/\s+/g, "-")}`}
+                                                            >
+                                                                {statusText}
                                                             </span>
                                                         </div>
-                                                        <span
-                                                            className={`order-status-badge ${order.status
-                                                                .toLowerCase()
-                                                                .replace(" ", "-")}`}
-                                                        >
-                                                            {order.status}
-                                                        </span>
-                                                    </div>
 
-                                                    <div className="order-card-body">
-                                                        <div className="order-itemized-list">
-                                                            {order.items.map((item, i) => (
-                                                                <div
-                                                                    key={i}
-                                                                    className="order-item-row"
-                                                                >
-                                                                    <div className="order-item-img-box">
-                                                                        <img
-                                                                            src={
-                                                                                item.image ||
-                                                                                "https://images.unsplash.com/photo-1542838132-92c53300491e?w=100"
-                                                                            }
-                                                                            alt={item.name}
-                                                                        />
+                                                        <div className="order-card-body">
+                                                            <div className="order-itemized-list">
+                                                                {order.items.map((item, i) => (
+                                                                    <div
+                                                                        key={i}
+                                                                        className="order-item-row"
+                                                                    >
+                                                                        <div className="order-item-img-box">
+                                                                            <img
+                                                                                src={
+                                                                                    item.image ||
+                                                                                    "https://images.unsplash.com/photo-1542838132-92c53300491e?w=100"
+                                                                                }
+                                                                                alt={item.name}
+                                                                            />
+                                                                        </div>
+                                                                        <div className="order-item-details">
+                                                                            <h5>{item.name}</h5>
+                                                                            <span>
+                                                                                Qty: {item.quantity} × ₹
+                                                                                {item.price}
+                                                                            </span>
+                                                                        </div>
+                                                                        <strong className="order-item-total">
+                                                                            ₹
+                                                                            {item.price *
+                                                                                item.quantity}
+                                                                        </strong>
                                                                     </div>
-                                                                    <div className="order-item-details">
-                                                                        <h5>{item.name}</h5>
-                                                                        <span>
-                                                                            Qty: {item.quantity} × ₹
-                                                                            {item.price}
-                                                                        </span>
-                                                                    </div>
-                                                                    <strong className="order-item-total">
-                                                                        ₹
-                                                                        {item.price *
-                                                                            item.quantity}
-                                                                    </strong>
-                                                                </div>
-                                                            ))}
-                                                        </div>
-
-                                                        <div className="order-summary-totals">
-                                                            <p className="delivery-est">
-                                                                Est. Delivery:{" "}
-                                                                {order.deliveryEstimate ||
-                                                                    "Processing"}
-                                                            </p>
-                                                            <strong>
-                                                                Total Paid: ₹{order.total}
-                                                            </strong>
-                                                        </div>
-                                                    </div>
-
-                                                    <div className="order-card-footer">
-                                                        <button
-                                                            className="btn-view-receipt"
-                                                            onClick={() =>
-                                                                handleViewInvoiceClick(order)
-                                                            }
-                                                        >
-                                                            View Invoice
-                                                        </button>
-
-                                                        {order.status === "Processing" ||
-                                                        order.status === "In Transit" ? (
-                                                            <div
-                                                                style={{
-                                                                    display: "flex",
-                                                                    gap: "10px",
-                                                                    marginLeft: "auto"
-                                                                }}
-                                                            >
-                                                                <button
-                                                                    className="btn-cancel-order"
-                                                                    onClick={() =>
-                                                                        setCancelOrderId(
-                                                                            order.orderId
-                                                                        )
-                                                                    }
-                                                                >
-                                                                    <XCircle size={16} /> Cancel
-                                                                    Order
-                                                                </button>
-
-                                                                <button
-                                                                    className="btn-track-package"
-                                                                    onClick={() =>
-                                                                        navigate(
-                                                                            `/track/${order.orderId}`
-                                                                        )
-                                                                    }
-                                                                >
-                                                                    <Truck size={16} /> Track
-                                                                    Package
-                                                                </button>
+                                                                ))}
                                                             </div>
-                                                        ) : order.status === "Completed" ||
-                                                          order.status === "Delivered" ? (
+
+                                                            <div className="order-summary-totals">
+                                                                <p className="delivery-est">
+                                                                    {isDelivered
+                                                                        ? "Delivered Successfully"
+                                                                        : `Est. Delivery: ${
+                                                                              order.deliveryEstimate ||
+                                                                              "Processing"
+                                                                          }`}
+                                                                </p>
+                                                                <strong>
+                                                                    Total Paid: ₹{order.total}
+                                                                </strong>
+                                                            </div>
+                                                        </div>
+
+                                                        <div className="order-card-footer">
                                                             <button
-                                                                className="btn-reorder"
+                                                                className="btn-view-receipt"
                                                                 onClick={() =>
-                                                                    handleReorder(order.items)
+                                                                    handleViewInvoiceClick(
+                                                                        order,
+                                                                        statusText
+                                                                    )
                                                                 }
                                                             >
-                                                                Reorder Items{" "}
-                                                                <ArrowRight size={14} />
+                                                                View Invoice
                                                             </button>
-                                                        ) : null}
+
+                                                            {statusText === "Processing" ||
+                                                            statusText === "In Transit" ||
+                                                            statusText === "Confirmed" ? (
+                                                                <div
+                                                                    style={{
+                                                                        display: "flex",
+                                                                        gap: "10px",
+                                                                        marginLeft: "auto"
+                                                                    }}
+                                                                >
+                                                                    <button
+                                                                        className="btn-cancel-order"
+                                                                        onClick={() =>
+                                                                            setCancelOrderId(
+                                                                                order.orderId
+                                                                            )
+                                                                        }
+                                                                    >
+                                                                        <XCircle size={16} /> Cancel
+                                                                        Order
+                                                                    </button>
+
+                                                                    <button
+                                                                        className="btn-track-package"
+                                                                        onClick={() =>
+                                                                            navigate(
+                                                                                `/track/${order.orderId}`
+                                                                            )
+                                                                        }
+                                                                    >
+                                                                        <Truck size={16} /> Track
+                                                                        Package
+                                                                    </button>
+                                                                </div>
+                                                            ) : isDelivered ? (
+                                                                <button
+                                                                    className="btn-reorder"
+                                                                    onClick={() =>
+                                                                        handleReorder(order.items)
+                                                                    }
+                                                                >
+                                                                    Reorder Items{" "}
+                                                                    <ArrowRight size={14} />
+                                                                </button>
+                                                            ) : null}
+                                                        </div>
                                                     </div>
-                                                </div>
-                                            ))}
+                                                );
+                                            })}
                                         </div>
                                     )}
                                 </div>
@@ -1209,13 +1265,14 @@ export default function ProfilePage({
                             </div>
                         ) : (
                             filteredOrders.map((order) => {
+                                const statusText = order.liveStatus;
                                 const isActiveOrder =
-                                    order.status === "Processing" ||
-                                    order.status === "In Transit" ||
-                                    order.status === "Confirmed";
+                                    statusText === "Processing" ||
+                                    statusText === "In Transit" ||
+                                    statusText === "Confirmed";
                                 const isCompletedOrder =
-                                    order.status === "Completed" || order.status === "Delivered";
-                                const statusSlug = order.status
+                                    statusText === "Completed" || statusText === "Delivered";
+                                const statusSlug = statusText
                                     .toLowerCase()
                                     .replace(/\s+/g, "-");
 
@@ -1236,7 +1293,7 @@ export default function ProfilePage({
                                                 </span>
                                             </div>
                                             <span className={`mp-status-pill ${statusSlug}`}>
-                                                {order.status}
+                                                {statusText}
                                             </span>
                                         </div>
 
@@ -1265,7 +1322,9 @@ export default function ProfilePage({
                                             <div className="mp-est-time">
                                                 <Clock size={12} />
                                                 <span>
-                                                    {order.deliveryEstimate || "Processing"}
+                                                    {isCompletedOrder
+                                                        ? "Delivered Successfully"
+                                                        : order.deliveryEstimate || "Processing"}
                                                 </span>
                                             </div>
                                             <div className="mp-paid-amount">
@@ -1278,7 +1337,9 @@ export default function ProfilePage({
                                             <button
                                                 type="button"
                                                 className="mp-ord-btn invoice"
-                                                onClick={() => handleViewInvoiceClick(order)}
+                                                onClick={() =>
+                                                    handleViewInvoiceClick(order, statusText)
+                                                }
                                             >
                                                 <FileText size={14} />
                                                 <span>Invoice</span>
