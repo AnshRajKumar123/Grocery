@@ -7,6 +7,15 @@
     padding: 32px 24px;
 }
 
+/* Toggle Desktop vs Mobile Views */
+.desktop-orders-view {
+    display: block;
+}
+
+.mobile-orders-view {
+    display: none;
+}
+
 .orders-header-row {
     display: flex;
     align-items: center;
@@ -483,4 +492,385 @@
     height: 18px;
     cursor: pointer;
     margin: 0;
+}
+
+/* ============================================================
+   MOBILE ONLY: COMPACT MODERN ORDERS & TRACKING UI (<= 768px)
+   ============================================================ */
+@media (max-width: 768px) {
+    .desktop-orders-view {
+        display: none;
+    }
+
+    .mobile-orders-view {
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+    }
+
+    .orders-page-container {
+        padding: 12px 14px 150px; /* clears bottom nav + floating cart bar */
+        background: #f4f5f2;
+        min-height: calc(100vh - 110px);
+        width: 100%;
+    }
+
+    /* Top Header */
+    .mo-topbar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 4px 2px;
+    }
+
+    .mo-back-btn {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        background: transparent;
+        border: none;
+        padding: 4px 0;
+        font-size: 20px;
+        font-weight: 800;
+        color: #111827;
+        cursor: pointer;
+    }
+
+    .mo-count-pill {
+        background: #ffffff;
+        border: 1px solid #e5e7eb;
+        padding: 5px 12px;
+        border-radius: 999px;
+        font-size: 12px;
+        font-weight: 700;
+        color: #065f46;
+    }
+
+    /* Horizontal Filter Tabs */
+    .mo-filter-tabs {
+        display: flex;
+        gap: 8px;
+        overflow-x: auto;
+        padding-bottom: 2px;
+        scrollbar-width: none;
+    }
+
+    .mo-filter-tabs::-webkit-scrollbar {
+        display: none;
+    }
+
+    .mo-filter-chip {
+        padding: 7px 14px;
+        border-radius: 999px;
+        background: #ffffff;
+        border: 1px solid #e5e7eb;
+        color: #4b5563;
+        font-size: 12.5px;
+        font-weight: 700;
+        white-space: nowrap;
+        cursor: pointer;
+        transition: all 0.15s ease;
+    }
+
+    .mo-filter-chip.active {
+        background: #065f46;
+        border-color: #065f46;
+        color: #ffffff;
+    }
+
+    /* Empty State */
+    .mo-empty-card {
+        background: #ffffff;
+        border-radius: 18px;
+        padding: 44px 20px;
+        text-align: center;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04);
+    }
+
+    .mo-empty-icon {
+        width: 60px;
+        height: 60px;
+        border-radius: 50%;
+        background: #ecfdf5;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        margin-bottom: 14px;
+    }
+
+    .mo-empty-card h3 {
+        font-size: 17px;
+        font-weight: 800;
+        color: #111827;
+        margin: 0 0 6px;
+    }
+
+    .mo-empty-card p {
+        font-size: 13px;
+        color: #6b7280;
+        margin: 0;
+        max-width: 260px;
+    }
+
+    /* Order Cards Stack */
+    .mo-cards-stack {
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+    }
+
+    .mo-order-card {
+        background: #ffffff;
+        border-radius: 18px;
+        padding: 14px;
+        box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04);
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+    }
+
+    /* Top Meta Row */
+    .mo-card-top {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        padding-bottom: 10px;
+        border-bottom: 1px solid #f1f5f9;
+    }
+
+    .mo-order-id-block {
+        display: flex;
+        flex-direction: column;
+        min-width: 0;
+    }
+
+    .mo-order-id-block strong {
+        font-size: 13.5px;
+        font-weight: 800;
+        color: #111827;
+        letter-spacing: -0.2px;
+    }
+
+    .mo-order-id-block span {
+        font-size: 11.5px;
+        color: #6b7280;
+    }
+
+    .mo-status-pill {
+        padding: 4px 10px;
+        border-radius: 999px;
+        font-size: 10.5px;
+        font-weight: 800;
+        text-transform: uppercase;
+        letter-spacing: 0.3px;
+        flex-shrink: 0;
+    }
+
+    .mo-status-pill.processing,
+    .mo-status-pill.confirmed {
+        background: #fef9c3;
+        color: #a16207;
+    }
+
+    .mo-status-pill.in-transit {
+        background: #dbeafe;
+        color: #1d4ed8;
+    }
+
+    .mo-status-pill.completed,
+    .mo-status-pill.delivered {
+        background: #dcfce7;
+        color: #15803d;
+    }
+
+    .mo-status-pill.cancelled {
+        background: #fee2e2;
+        color: #b91c1c;
+    }
+
+    /* Compact Item Rows (44x44 thumbnails) */
+    .mo-items-list {
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+    }
+
+    .mo-item-row {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+    }
+
+    .mo-item-thumb {
+        width: 44px;
+        height: 44px;
+        min-width: 44px;
+        border-radius: 10px;
+        object-fit: contain;
+        background: #f8fafc;
+        border: 1px solid #e5e7eb;
+        padding: 3px;
+    }
+
+    .mo-item-info {
+        flex: 1;
+        min-width: 0;
+    }
+
+    .mo-item-info h5 {
+        font-size: 13px;
+        font-weight: 700;
+        color: #111827;
+        margin: 0 0 2px;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    .mo-item-info span {
+        font-size: 11.5px;
+        color: #6b7280;
+        display: block;
+    }
+
+    .mo-item-price {
+        font-size: 13.5px;
+        font-weight: 800;
+        color: #111827;
+        flex-shrink: 0;
+    }
+
+    .mo-expand-items-btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 4px;
+        width: 100%;
+        padding: 6px;
+        border-radius: 8px;
+        background: #f8fafc;
+        color: #065f46;
+        font-size: 12px;
+        font-weight: 700;
+        border: 1px dashed #cbd5e1;
+    }
+
+    /* Delivery & Total Strip */
+    .mo-summary-strip {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        background: #f8fafc;
+        padding: 9px 12px;
+        border-radius: 12px;
+    }
+
+    .mo-delivery-info {
+        display: flex;
+        align-items: center;
+        gap: 5px;
+        font-size: 11.5px;
+        font-weight: 600;
+        color: #4b5563;
+        min-width: 0;
+    }
+
+    .mo-delivery-info span {
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    .mo-total-paid {
+        display: flex;
+        align-items: baseline;
+        gap: 5px;
+        flex-shrink: 0;
+    }
+
+    .mo-total-paid small {
+        font-size: 11px;
+        color: #6b7280;
+        font-weight: 600;
+    }
+
+    .mo-total-paid strong {
+        font-size: 15.5px;
+        font-weight: 900;
+        color: #111827;
+    }
+
+    /* Single-Row Compact Action Buttons */
+    .mo-actions-row {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+    }
+
+    .mo-btn {
+        flex: 1;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 5px;
+        padding: 9px 10px;
+        border-radius: 10px;
+        font-size: 12.5px;
+        font-weight: 700;
+        cursor: pointer;
+        white-space: nowrap;
+    }
+
+    .mo-btn-invoice {
+        background: #f3f4f6;
+        color: #374151;
+        border: 1px solid #e5e7eb;
+    }
+
+    .mo-btn-cancel {
+        background: #fef2f2;
+        color: #dc2626;
+        border: 1px solid #fecaca;
+    }
+
+    .mo-btn-track {
+        flex: 1.25;
+        background: #065f46;
+        color: #ffffff;
+        border: none;
+    }
+
+    .mo-btn-reorder {
+        flex: 1.3;
+        background: #065f46;
+        color: #ffffff;
+        border: none;
+    }
+
+    /* Bottom-Sheet Cancel Modal on Mobile */
+    .cancel-modal-backdrop {
+        align-items: flex-end;
+        padding: 0;
+    }
+
+    .cancel-modal-card {
+        max-width: 100%;
+        border-radius: 24px 24px 0 0;
+        padding: 24px 18px 28px;
+    }
+
+    .cancel-reason-radio-group {
+        gap: 8px;
+        margin-bottom: 18px;
+    }
+
+    .cancel-radio-label {
+        padding: 11px 14px;
+        font-size: 13px;
+    }
 }

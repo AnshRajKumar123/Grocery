@@ -7,6 +7,16 @@
     margin: 0 auto;
     padding: 30px 32px 80px;
     width: 100%;
+    box-sizing: border-box;
+}
+
+/* Toggle Desktop vs Mobile Views */
+.desktop-product-details-view {
+    display: block;
+}
+
+.mobile-product-details-view {
+    display: none;
 }
 
 .details-action-bar {
@@ -85,7 +95,7 @@
     font-weight: 800;
     text-transform: uppercase;
     letter-spacing: 0.8px;
-    color: var(--farm-moss); /* Base fallback */
+    color: var(--farm-moss);
     margin-bottom: 8px;
 }
 
@@ -265,12 +275,12 @@
     justify-content: center;
     gap: 10px;
     transition: var(--transition);
-    box-shadow: 0 4px 14px rgba(0,0,0,0.1);
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.1);
 }
 
 .btn-detail-add-cart:hover {
     transform: translateY(-2px);
-    box-shadow: 0 6px 20px rgba(0,0,0,0.15);
+    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.15);
 }
 
 .theme-fertilizer .btn-detail-add-cart { background: var(--farm-emerald); }
@@ -334,7 +344,7 @@
 }
 
 /* ============================================================
-   FEEDBACK & REVIEWS SECTION
+   FEEDBACK & REVIEWS SECTION (DESKTOP)
    ============================================================ */
 .product-feedback-section {
     background: #ffffff;
@@ -466,8 +476,8 @@
     color: #0f172a;
 }
 
-/* Responsive */
-@media (max-width: 900px) {
+/* Tablet breakpoint (between 769px and 960px) */
+@media (max-width: 960px) and (min-width: 769px) {
     .product-details-grid {
         grid-template-columns: 1fr;
         padding: 24px;
@@ -475,20 +485,565 @@
     }
 
     .details-image-showcase {
-        height: 380px;
+        height: 360px;
     }
-    
-    .purchase-controls-row {
-        flex-wrap: wrap;
+}
+
+/* ============================================================
+   MOBILE ONLY: APP-STYLE PRODUCT DETAILS VIEW (<= 768px)
+   ============================================================ */
+@media (max-width: 768px) {
+    .desktop-product-details-view {
+        display: none;
     }
-    
-    .btn-detail-add-cart {
-        order: 3;
-        min-width: 100%;
-    }
-    
-    .details-trust-strip {
+
+    .mobile-product-details-view {
+        display: flex;
         flex-direction: column;
-        gap: 14px;
+        gap: 12px;
+        width: 100%;
+    }
+
+    .details-page-canvas {
+        padding: 12px 14px 150px; /* clears bottom nav + floating cart bar */
+        background: #f4f5f2;
+        min-height: calc(100vh - 110px);
+        max-width: 100%;
+        overflow-x: hidden;
+    }
+
+    /* 1. Hero Product Image Stage */
+    .mpd-hero-stage {
+        position: relative;
+        background: #ffffff;
+        border-radius: 20px;
+        padding: 46px 20px 22px;
+        box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+    }
+
+    .mpd-floating-top-controls {
+        position: absolute;
+        top: 12px;
+        left: 12px;
+        right: 12px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        z-index: 5;
+    }
+
+    .mpd-float-pill-btn {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        background: #f8fafc;
+        border: 1px solid #e2e8f0;
+        color: #0f172a;
+        padding: 6px 12px 6px 8px;
+        border-radius: 999px;
+        font-size: 13px;
+        font-weight: 700;
+        cursor: pointer;
+    }
+
+    .mpd-float-icon-btn {
+        width: 36px;
+        height: 36px;
+        border-radius: 50%;
+        background: #f8fafc;
+        border: 1px solid #e2e8f0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        cursor: pointer;
+    }
+
+    .mpd-float-icon-btn.saved {
+        background: #fef2f2;
+        border-color: #fecaca;
+    }
+
+    .mpd-image-frame {
+        width: 100%;
+        height: 195px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+    }
+
+    .mpd-image-frame img {
+        max-width: 100%;
+        max-height: 100%;
+        object-fit: contain;
+    }
+
+    /* 2. Cards Base */
+    .mpd-card {
+        background: #ffffff;
+        border-radius: 18px;
+        padding: 16px;
+        box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04);
+        width: 100%;
+        box-sizing: border-box;
+    }
+
+    .mpd-meta-top-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        margin-bottom: 6px;
+    }
+
+    .mpd-dept-tag {
+        font-size: 11px;
+        font-weight: 800;
+        text-transform: uppercase;
+        letter-spacing: 0.6px;
+        color: var(--farm-emerald);
+    }
+
+    .theme-kirana .mpd-dept-tag {
+        color: var(--kirana-orange);
+    }
+
+    .theme-beauty .mpd-dept-tag {
+        color: var(--beauty-crimson);
+    }
+
+    .mpd-rating-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        background: #16a34a;
+        color: #ffffff;
+        padding: 3px 8px;
+        border-radius: 999px;
+        font-size: 11.5px;
+        font-weight: 800;
+    }
+
+    .mpd-rating-pill small {
+        font-weight: 500;
+        opacity: 0.9;
+        font-size: 10.5px;
+    }
+
+    .mpd-product-title {
+        font-size: 20px;
+        font-weight: 800;
+        color: #111827;
+        line-height: 1.25;
+        margin: 0 0 4px;
+        letter-spacing: -0.3px;
+    }
+
+    .mpd-unit-subtitle {
+        display: block;
+        font-size: 12px;
+        font-weight: 600;
+        color: #6b7280;
+        margin-bottom: 12px;
+    }
+
+    /* Pricing Deck */
+    .mpd-price-deck {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        flex-wrap: wrap;
+        gap: 6px;
+        padding: 10px 12px;
+        background: #f8fafc;
+        border-radius: 12px;
+        margin-bottom: 14px;
+    }
+
+    .mpd-price-main {
+        display: flex;
+        align-items: baseline;
+        gap: 8px;
+    }
+
+    .mpd-sale-price {
+        font-size: 24px;
+        font-weight: 900;
+        color: #111827;
+        line-height: 1;
+    }
+
+    .mpd-mrp-price {
+        font-size: 14px;
+        color: #9ca3af;
+        font-weight: 500;
+    }
+
+    .mpd-discount-pill {
+        background: #dcfce7;
+        color: #15803d;
+        font-size: 11px;
+        font-weight: 800;
+        padding: 3px 7px;
+        border-radius: 6px;
+    }
+
+    .mpd-tax-note {
+        font-size: 11px;
+        color: #6b7280;
+        font-weight: 500;
+    }
+
+    /* Purchase Bar (Stepper + Add to Cart CTA) */
+    .mpd-purchase-bar {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+    }
+
+    .mpd-qty-stepper {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        background: #f1f5f9;
+        border: 1px solid #e2e8f0;
+        border-radius: 12px;
+        height: 46px;
+        padding: 0 6px;
+        min-width: 104px;
+        flex-shrink: 0;
+    }
+
+    .mpd-qty-stepper button {
+        width: 32px;
+        height: 32px;
+        border-radius: 9px;
+        background: #ffffff;
+        color: #0f172a;
+        font-size: 18px;
+        font-weight: 800;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        box-shadow: 0 1px 3px rgba(0, 0, 0, 0.06);
+    }
+
+    .mpd-qty-stepper button:disabled {
+        opacity: 0.4;
+        cursor: not-allowed;
+    }
+
+    .mpd-qty-stepper span {
+        font-size: 15px;
+        font-weight: 800;
+        color: #0f172a;
+        min-width: 20px;
+        text-align: center;
+    }
+
+    .mpd-add-to-cart-btn {
+        flex: 1;
+        height: 46px;
+        border-radius: 12px;
+        color: #ffffff;
+        font-size: 14.5px;
+        font-weight: 800;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        border: none;
+        cursor: pointer;
+        box-shadow: 0 4px 12px rgba(15, 23, 42, 0.14);
+        transition: transform 0.15s ease, background 0.2s ease;
+    }
+
+    .theme-fertilizer .mpd-add-to-cart-btn {
+        background: var(--farm-emerald);
+    }
+
+    .theme-kirana .mpd-add-to-cart-btn {
+        background: var(--kirana-orange);
+    }
+
+    .theme-beauty .mpd-add-to-cart-btn {
+        background: var(--beauty-crimson);
+    }
+
+    .mpd-add-to-cart-btn.added {
+        background: #16a34a !important;
+    }
+
+    /* 3. Compact 3-Column Trust Strip */
+    .mpd-trust-grid {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 8px;
+    }
+
+    .mpd-trust-cell {
+        background: #ffffff;
+        border-radius: 14px;
+        padding: 10px 6px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        text-align: center;
+        gap: 6px;
+        box-shadow: 0 2px 8px rgba(15, 23, 42, 0.03);
+    }
+
+    .mpd-trust-icon {
+        width: 32px;
+        height: 32px;
+        border-radius: 50%;
+        background: #ecfdf5;
+        color: #065f46;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+    }
+
+    .mpd-trust-cell span {
+        font-size: 11px;
+        font-weight: 700;
+        color: #374151;
+        line-height: 1.2;
+    }
+
+    /* 4. Product Details & Specs */
+    .mpd-section-heading {
+        font-size: 15.5px;
+        font-weight: 800;
+        color: #111827;
+        margin: 0 0 8px;
+    }
+
+    .mpd-description-text {
+        font-size: 13.5px;
+        color: #4b5563;
+        line-height: 1.55;
+        margin: 0 0 14px;
+    }
+
+    .mpd-specs-grid {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 8px;
+    }
+
+    .mpd-spec-box {
+        background: #f8fafc;
+        border: 1px solid #f1f5f9;
+        border-radius: 12px;
+        padding: 10px 12px;
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+    }
+
+    .mpd-spec-label {
+        font-size: 10px;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.4px;
+        color: #6b7280;
+    }
+
+    .mpd-spec-val {
+        font-size: 13px;
+        font-weight: 700;
+        color: #111827;
+    }
+
+    /* 5. Customer Reviews Section */
+    .mpd-reviews-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        padding-bottom: 12px;
+        margin-bottom: 12px;
+        border-bottom: 1px solid #f1f5f9;
+    }
+
+    .mpd-reviews-sub {
+        font-size: 12px;
+        color: #6b7280;
+        font-weight: 600;
+    }
+
+    .mpd-write-review-btn {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        background: #f3f4f6;
+        border: 1px solid #e5e7eb;
+        color: #111827;
+        padding: 7px 12px;
+        border-radius: 999px;
+        font-size: 12px;
+        font-weight: 700;
+        white-space: nowrap;
+        flex-shrink: 0;
+    }
+
+    /* Inline Review Form */
+    .mpd-review-form {
+        background: #f8fafc;
+        border: 1px solid #e2e8f0;
+        border-radius: 14px;
+        padding: 12px;
+        margin-bottom: 12px;
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+    }
+
+    .mpd-star-picker {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        font-size: 12.5px;
+        font-weight: 700;
+        color: #374151;
+    }
+
+    .mpd-star-buttons {
+        display: flex;
+        gap: 4px;
+    }
+
+    .mpd-star-buttons button {
+        background: transparent;
+        padding: 2px;
+    }
+
+    .mpd-review-form textarea {
+        width: 100%;
+        border-radius: 10px;
+        border: 1px solid #d1d5db;
+        padding: 9px 11px;
+        font-family: inherit;
+        font-size: 13px;
+        resize: none;
+        background: #ffffff;
+        user-select: text;
+        -webkit-user-select: text;
+    }
+
+    .mpd-submit-review-btn {
+        padding: 9px 14px;
+        border-radius: 10px;
+        background: #065f46;
+        color: #ffffff;
+        font-size: 13px;
+        font-weight: 700;
+        border: none;
+    }
+
+    /* Review Cards Stack (Zero Horizontal Overflow) */
+    .mpd-reviews-list {
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+    }
+
+    .mpd-review-item {
+        background: #f8fafc;
+        border: 1px solid #f1f5f9;
+        border-radius: 14px;
+        padding: 12px;
+        width: 100%;
+        box-sizing: border-box;
+    }
+
+    .mpd-review-top {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        margin-bottom: 8px;
+    }
+
+    .mpd-reviewer-avatar {
+        width: 34px;
+        height: 34px;
+        border-radius: 50%;
+        background: #e2e8f0;
+        color: #1e293b;
+        font-size: 13px;
+        font-weight: 800;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        flex-shrink: 0;
+    }
+
+    .mpd-reviewer-info {
+        flex: 1;
+        min-width: 0;
+    }
+
+    .mpd-reviewer-name-row {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+    }
+
+    .mpd-reviewer-name-row strong {
+        font-size: 13px;
+        font-weight: 800;
+        color: #111827;
+    }
+
+    .mpd-verified-tag {
+        font-size: 10px;
+        font-weight: 700;
+        color: #15803d;
+        background: #dcfce7;
+        padding: 1px 6px;
+        border-radius: 999px;
+    }
+
+    .mpd-review-stars-row {
+        display: flex;
+        align-items: center;
+        gap: 2px;
+        margin-top: 2px;
+    }
+
+    .mpd-review-stars-row small {
+        margin-left: 6px;
+        font-size: 11px;
+        color: #9ca3af;
+    }
+
+    .mpd-review-text {
+        font-size: 13px;
+        color: #4b5563;
+        line-height: 1.5;
+        margin: 0 0 8px;
+        word-break: break-word;
+    }
+
+    .mpd-helpful-btn {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        background: #ffffff;
+        border: 1px solid #e5e7eb;
+        color: #6b7280;
+        padding: 4px 10px;
+        border-radius: 999px;
+        font-size: 11px;
+        font-weight: 700;
+    }
+
+    .mpd-helpful-btn.active {
+        background: #ecfdf5;
+        border-color: #a7f3d0;
+        color: #065f46;
     }
 }
