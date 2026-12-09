@@ -1,8 +1,6 @@
 require('dotenv').config();
 const express = require('express');
 const router = express.Router();
-const path = require('path');
-const fs = require('fs');
 const User = require('../models/User');
 const Order = require('../models/Order');
 const Wishlist = require('../models/Wishlist');
@@ -16,6 +14,11 @@ const crypto = require('crypto');
 const JWT_SECRET = process.env.JWT_SECRET || "KISAN_SUPERMALL_SECRET_KEY_1020";
 const FRONTEND_URL = (process.env.FRONTEND_URL || "http://localhost:5173").replace(/\/$/, "");
 const MAX_LOGIN_ATTEMPTS = 5;
+
+// Cloudinary-hosted Website Logo URL (works reliably in Vercel & production emails)
+const WEBSITE_LOGO_URL =
+    process.env.CLOUDINARY_LOGO_URL ||
+    "https://res.cloudinary.com/demo/image/upload/v1/WebsiteLogo.png";
 
 // Rate Limiter for Login (5 attempts per 15 minutes per IP)
 const loginLimiter = rateLimit({
@@ -40,20 +43,6 @@ const razorpay = new Razorpay({
 });
 
 const generateOTP = () => Math.floor(100000 + Math.random() * 900000).toString();
-
-// Safely attach local logo if present in the bundle
-const getLogoAttachment = () => {
-    const logoPath = path.join(__dirname, '../assets/WebsiteLogo.png');
-    if (fs.existsSync(logoPath)) {
-        return [{
-            filename: 'WebsiteLogo.png',
-            path: logoPath,
-            cid: 'websitelogo',
-            contentDisposition: 'inline'
-        }];
-    }
-    return [];
-};
 
 // ==========================================
 // Helper: Schedule 5-Minute Arrival Reminder (Local / Always-On Servers)
@@ -86,7 +75,7 @@ const scheduleFiveMinReminder = ({ userEmail, orderId, deliveryType, scheduledDa
             <div style="font-family: sans-serif; max-width: 600px; margin: 0 auto; background-color: #f8fafc; padding: 20px;">
                 <div style="background-color: #ffffff; border-radius: 20px; border: 1px solid #e2e8f0; overflow: hidden; box-shadow: 0 4px 12px rgba(0,0,0,0.05);">
                     <div style="background-color: #0f172a; padding: 28px 20px; text-align: center;">
-                        <img src="cid:websitelogo" alt="Kisan SuperMall Logo" style="width: 60px; height: 60px; border-radius: 12px; object-fit: cover; margin-bottom: 12px;" />
+                        <img src="${WEBSITE_LOGO_URL}" alt="Kisan SuperMall Logo" style="width: 60px; height: 60px; border-radius: 12px; object-fit: cover; margin-bottom: 12px;" />
                         <h1 style="color: #ffffff; margin: 0; font-size: 24px; font-weight: 900;">Arriving in 5 Minutes!</h1>
                         <p style="color: #4ade80; margin: 8px 0 0; font-size: 14px; font-weight: 700;">Your Kisan SuperMall order is almost at your doorstep</p>
                     </div>
@@ -110,14 +99,64 @@ const scheduleFiveMinReminder = ({ userEmail, orderId, deliveryType, scheduledDa
                 from: `Kisan SuperMall <${process.env.EMAIL_USER}>`,
                 to: userEmail,
                 subject: `Arriving in 5 Mins! Order #${orderId} - Kisan SuperMall`,
-                html: reminderHtml,
-                attachments: getLogoAttachment()
+                html: reminderHtml
             });
         } catch (err) {
             console.error('5-min reminder job error:', err);
         }
     }, delayMs);
 };
+
+// ==========================================
+// Cloudinary Image Upload Route (For Deployment)
+// ==========================================
+router.post('/upload-image', async (req, res) => {
+    try {
+        const { image, folder = 'kisan-supermall' } = req.body;
+        if (!image) {
+            return res.status(400).json({ message: 'No image data provided' });
+        }
+
+        const cloudName = process.env.CLOUDINARY_CLOUD_NAME;
+        const apiKey = process.env.CLOUDINARY_API_KEY;
+        const apiSecret = process.env.CLOUDINARY_API_SECRET;
+
+        if (!cloudName || !apiKey || !apiSecret) {
+            return res.status(500).json({ message: 'Cloudinary credentials are not configured on the server.' });
+        }
+
+        const timestamp = Math.round(Date.now() / 1000);
+        const signaturePayload = `folder=${folder}&timestamp=${timestamp}${apiSecret}`;
+        const signature = crypto.createHash('sha1').update(signaturePayload).digest('hex');
+
+        const cloudRes = await fetch(`https://api.cloudinary.com/v1_1/${cloudName}/image/upload`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                file: image,
+                api_key: apiKey,
+                timestamp,
+                folder,
+                signature
+            })
+        });
+
+        const data = await cloudRes.json();
+        if (!cloudRes.ok) {
+            return res.status(cloudRes.status).json({
+                message: data.error?.message || 'Cloudinary upload failed'
+            });
+        }
+
+        res.status(200).json({
+            url: data.secure_url,
+            publicId: data.public_id
+        });
+    } catch (err) {
+        console.error('Cloudinary Upload Error:', err);
+        res.status(500).json({ message: 'Server error uploading image to Cloudinary' });
+    }
+});
 
 // ==========================================
 // OTP Verification Route
@@ -133,7 +172,7 @@ router.post('/send-register-otp', async (req, res) => {
         const htmlTemplate = `
         <div style="font-family: sans-serif; max-width: 600px; margin: 0 auto; background-color: #f8fafc; padding: 30px; border-radius: 12px; border: 1px solid #e2e8f0;">
             <div style="text-align: center; margin-bottom: 25px;">
-                <img src="cid:websitelogo" alt="Kisan SuperMall Logo" style="width: 72px; height: 72px; border-radius: 14px; object-fit: cover; margin-bottom: 12px; box-shadow: 0 4px 10px rgba(0,0,0,0.05);" />
+                <img src="${WEBSITE_LOGO_URL}" alt="Kisan SuperMall Logo" style="width: 72px; height: 72px; border-radius: 14px; object-fit: cover; margin-bottom: 12px; box-shadow: 0 4px 10px rgba(0,0,0,0.05);" />
                 <h1 style="color: #0f172a; margin: 0 0 5px; font-size: 24px; font-weight: 800;">Kisan SuperMall</h1>
             </div>
             <div style="background-color: #ffffff; padding: 40px 30px; border-radius: 16px; text-align: center;">
@@ -146,8 +185,7 @@ router.post('/send-register-otp', async (req, res) => {
             from: `Kisan SuperMall <${process.env.EMAIL_USER}>`,
             to: email,
             subject: 'Registration Verification Code',
-            html: htmlTemplate,
-            attachments: getLogoAttachment()
+            html: htmlTemplate
         });
 
         res.json({ message: 'OTP sent', otp });
@@ -381,7 +419,7 @@ router.post('/orders', async (req, res) => {
         <div style="font-family: sans-serif; max-width: 600px; margin: 0 auto; background-color: #f8fafc; padding: 20px;">
             <div style="background-color: #ffffff; border-radius: 20px; border: 1px solid #e2e8f0; overflow: hidden; box-shadow: 0 4px 12px rgba(0,0,0,0.05);">
                 <div style="background-color: #0f172a; padding: 30px 20px; text-align: center;">
-                    <img src="cid:websitelogo" alt="Kisan SuperMall Logo" style="width: 64px; height: 64px; border-radius: 12px; object-fit: cover; margin-bottom: 14px;" />
+                    <img src="${WEBSITE_LOGO_URL}" alt="Kisan SuperMall Logo" style="width: 64px; height: 64px; border-radius: 12px; object-fit: cover; margin-bottom: 14px;" />
                     <h1 style="color: #ffffff; margin: 0; font-size: 26px; font-weight: 900; letter-spacing: -0.5px;">Kisan SuperMall</h1>
                     <p style="color: #94a3b8; margin: 8px 0 0; font-size: 14px;">Order Confirmed Successfully!</p>
                 </div>
@@ -433,8 +471,7 @@ router.post('/orders', async (req, res) => {
                 from: `Kisan SuperMall <${process.env.EMAIL_USER}>`,
                 to: userEmail,
                 subject: `Order Invoice #${orderId} - Kisan SuperMall`,
-                html: emailHtml,
-                attachments: getLogoAttachment()
+                html: emailHtml
             });
         } catch (emailErr) {
             console.error('Invoice Email Error:', emailErr);
