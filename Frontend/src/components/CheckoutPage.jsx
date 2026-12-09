@@ -3,6 +3,7 @@ import "../styles/CheckoutPage.css";
 import { apiService } from "../services/api";
 import {
     ArrowLeft,
+    ChevronLeft,
     MapPin,
     Plus,
     ShoppingBag,
@@ -11,7 +12,15 @@ import {
     Zap,
     AlertCircle,
     Loader2,
-    ShieldCheck
+    ShieldCheck,
+    CreditCard,
+    Banknote,
+    FileText,
+    Lock,
+    Tag,
+    ChevronDown,
+    Truck,
+    AlertTriangle
 } from "lucide-react";
 
 const loadRazorpayScript = () => {
@@ -25,7 +34,14 @@ const loadRazorpayScript = () => {
     });
 };
 
-export default function CheckoutPage({ cartItems, user, onBackToCart, onOrderPlaced, onPromptLogin }) {
+export default function CheckoutPage({
+    cartItems,
+    user,
+    onBackToCart,
+    onUpdateQuantity,
+    onOrderPlaced,
+    onPromptLogin
+}) {
     const [addresses, setAddresses] = useState(user?.addresses || []);
     const [selectedAddressId, setSelectedAddressId] = useState(user?.addresses?.[0]?.id || "");
     const [paymentMethod, setPaymentMethod] = useState("Razorpay");
@@ -44,11 +60,20 @@ export default function CheckoutPage({ cartItems, user, onBackToCart, onOrderPla
     const [inlinePincode, setInlinePincode] = useState("");
     const [inlinePhone, setInlinePhone] = useState(user?.phone || "");
 
+    // Mobile UI panels
+    const [showMobileAddressPanel, setShowMobileAddressPanel] = useState(!(user?.addresses?.length > 0));
+    const [showMobileCouponPanel, setShowMobileCouponPanel] = useState(false);
+    const [showMobileDeliveryPanel, setShowMobileDeliveryPanel] = useState(false);
+
+    // Order count for Udhar (> 10 orders required)
+    const [completedOrdersCount, setCompletedOrdersCount] = useState(
+        Array.isArray(user?.orders) ? user.orders.length : 0
+    );
+
     const [formError, setFormError] = useState("");
     const [isSavingAddress, setIsSavingAddress] = useState(false);
     const [isProcessing, setIsProcessing] = useState(false);
 
-    // Synchronous lock: blocks rapid double-clicks before React finishes re-rendering
     const paymentLockRef = useRef(false);
 
     useEffect(() => {
@@ -57,12 +82,46 @@ export default function CheckoutPage({ cartItems, user, onBackToCart, onOrderPla
         if (userAddrs.length > 0 && !selectedAddressId) {
             setSelectedAddressId(userAddrs[0].id);
             setIsAddingNewAddr(false);
+            setShowMobileAddressPanel(false);
         }
     }, [user]);
 
+    // Fetch user's order count to verify Udhar eligibility (> 10 orders)
+    useEffect(() => {
+        const fetchOrderHistoryCount = async () => {
+            if (!user?.email) return;
+            try {
+                const res = await apiService.getOrders(user.email);
+                if (res.ok) {
+                    const ordersList = Array.isArray(res.data)
+                        ? res.data
+                        : res.data?.orders || [];
+                    const validCount = ordersList.filter((o) => o.status !== "Cancelled").length;
+                    setCompletedOrdersCount(validCount);
+                }
+            } catch (err) {
+                console.error("Could not fetch order count for Udhar eligibility");
+            }
+        };
+        fetchOrderHistoryCount();
+    }, [user?.email]);
+
+    const isUdharEligible = completedOrdersCount > 10;
+
+    useEffect(() => {
+        if (!isUdharEligible && paymentMethod === "Udhar") {
+            setPaymentMethod("Razorpay");
+        }
+    }, [isUdharEligible, paymentMethod]);
+
+    const totalItemsQty = cartItems.reduce((acc, item) => acc + item.quantity, 0);
     const subtotal = cartItems.reduce((acc, item) => acc + item.price * item.quantity, 0);
     const deliveryFee = deliveryType === "Fast" ? 25 : 0;
     const grandTotal = Math.max(0, subtotal - appliedDiscount + deliveryFee);
+
+    // Informational GST breakdown (prices inclusive of GST)
+    const estimatedGst = +(grandTotal - grandTotal / 1.05).toFixed(2);
+    const halfGst = +(estimatedGst / 2).toFixed(2);
 
     const selectedAddress = addresses.find((a) => a.id === selectedAddressId);
 
@@ -71,15 +130,14 @@ export default function CheckoutPage({ cartItems, user, onBackToCart, onOrderPla
         setIsProcessing(false);
     };
 
-    const handleApplyCoupon = (e) => {
-        if (e) e.preventDefault();
-        if (isProcessing) return;
-        const code = couponCode.trim().toUpperCase();
+    const applyPromoCodeValue = (rawCode) => {
+        const code = rawCode.trim().toUpperCase();
         if (!code) {
             setFormError("Please enter a promo code.");
             return;
         }
         setFormError("");
+        setCouponCode(code);
         if (code === "KISAN10") {
             setAppliedDiscount(Math.round(subtotal * 0.1));
             setAppliedCouponName("KISAN10 applied (-10%)");
@@ -92,6 +150,12 @@ export default function CheckoutPage({ cartItems, user, onBackToCart, onOrderPla
         } else {
             setFormError("Invalid coupon code!");
         }
+    };
+
+    const handleApplyCoupon = (e) => {
+        if (e) e.preventDefault();
+        if (isProcessing) return;
+        applyPromoCodeValue(couponCode);
     };
 
     const handleCreateInlineAddress = async (e) => {
@@ -135,6 +199,7 @@ export default function CheckoutPage({ cartItems, user, onBackToCart, onOrderPla
             if (user) user.addresses = updatedAddresses;
             setSelectedAddressId(created.id);
             setIsAddingNewAddr(false);
+            setShowMobileAddressPanel(false);
             setInlineStreet("");
             setInlineCity("");
             setInlinePincode("");
@@ -162,6 +227,13 @@ export default function CheckoutPage({ cartItems, user, onBackToCart, onOrderPla
     const finalizeOrderInDatabase = async (paymentId = "") => {
         const generatedOrderId = "0" + Math.floor(100000000000 + Math.random() * 900000000000);
 
+        const resolvedPaymentLabel =
+            paymentMethod === "Razorpay"
+                ? `Razorpay (${paymentId})`
+                : paymentMethod === "Udhar"
+                ? "Udhar (Pay Later - 15 Days)"
+                : "Cash on Delivery";
+
         const dbOrderData = {
             userEmail: user.email,
             orderId: generatedOrderId,
@@ -179,7 +251,7 @@ export default function CheckoutPage({ cartItems, user, onBackToCart, onOrderPla
             scheduledDate,
             scheduledTime,
             deliveryAddress: selectedAddress,
-            paymentMethod: paymentMethod === "Razorpay" ? `Razorpay (${paymentId})` : "Cash on Delivery",
+            paymentMethod: resolvedPaymentLabel,
             razorpayPaymentId: paymentId,
             codConfirmed: true
         };
@@ -190,14 +262,18 @@ export default function CheckoutPage({ cartItems, user, onBackToCart, onOrderPla
             const now = new Date();
             const dateFormatted = `${now.getDate()} ${now.toLocaleString("default", { month: "short" })} ${now.getFullYear()} · ${now.getHours()}:${String(now.getMinutes()).padStart(2, "0")}`;
 
-            // Keep lock active while redirecting so user cannot re-trigger
             onOrderPlaced({
                 id: generatedOrderId,
                 totalAmount: grandTotal,
                 dateFormatted,
                 status: "Confirmed",
                 customerName: user.name || "Customer",
-                paymentMethod: paymentMethod === "Razorpay" ? "Razorpay Online" : "Cash on Delivery",
+                paymentMethod:
+                    paymentMethod === "Razorpay"
+                        ? "Razorpay Online"
+                        : paymentMethod === "Udhar"
+                        ? "Udhar (15-Day Credit)"
+                        : "Cash on Delivery",
                 paymentLast4: paymentId ? paymentId.slice(-4) : ""
             });
         } else {
@@ -207,7 +283,6 @@ export default function CheckoutPage({ cartItems, user, onBackToCart, onOrderPla
     };
 
     const handlePlaceOrderSubmit = async () => {
-        // INSTANT DOUBLE-CLICK GUARD (0ms)
         if (paymentLockRef.current || isProcessing) return;
 
         setFormError("");
@@ -223,21 +298,26 @@ export default function CheckoutPage({ cartItems, user, onBackToCart, onOrderPla
         if (!selectedAddress) {
             setFormError("Please add and select a delivery address before placing your order.");
             setIsAddingNewAddr(true);
+            setShowMobileAddressPanel(true);
             window.scrollTo({ top: 0, behavior: "smooth" });
             return;
         }
         if (deliveryType === "Schedule" && (!scheduledDate || !scheduledTime)) {
             setFormError("Please select both a delivery date and time for Scheduled Delivery.");
+            setShowMobileDeliveryPanel(true);
+            return;
+        }
+        if (paymentMethod === "Udhar" && !isUdharEligible) {
+            setFormError("Udhar is unlocked only after completing more than 10 orders.");
             return;
         }
 
-        // Lock immediately on first valid click
         paymentLockRef.current = true;
         setIsProcessing(true);
 
         try {
-            // FLOW 1: CASH ON DELIVERY
-            if (paymentMethod === "Cash on Delivery") {
+            // FLOW 1: CASH ON DELIVERY OR UDHAR (PAY LATER)
+            if (paymentMethod === "Cash on Delivery" || paymentMethod === "Udhar") {
                 await finalizeOrderInDatabase();
                 return;
             }
@@ -272,7 +352,7 @@ export default function CheckoutPage({ cartItems, user, onBackToCart, onOrderPla
                     contact: selectedAddress.phone || user.phone || ""
                 },
                 theme: {
-                    color: "#0f172a"
+                    color: "#065f46"
                 },
                 handler: async function (response) {
                     try {
@@ -312,326 +392,773 @@ export default function CheckoutPage({ cartItems, user, onBackToCart, onOrderPla
         }
     };
 
+    const userInitials = user?.name
+        ? user.name
+              .split(" ")
+              .map((n) => n[0])
+              .join("")
+              .slice(0, 2)
+              .toUpperCase()
+        : "KS";
+
     return (
         <div className="checkout-page-canvas">
-            <button type="button" className="btn-back-catalog" onClick={onBackToCart} disabled={isProcessing}>
-                <ArrowLeft size={16} /> Back to Bag
-            </button>
+            {/* ============================================================
+                DESKTOP VIEW (100% UNTOUCHED)
+               ============================================================ */}
+            <div className="desktop-checkout-view">
+                <button type="button" className="btn-back-catalog" onClick={onBackToCart} disabled={isProcessing}>
+                    <ArrowLeft size={16} /> Back to Bag
+                </button>
 
-            {formError && (
-                <div className="checkout-error-banner">
-                    <AlertCircle size={18} />
-                    <span>{formError}</span>
-                </div>
-            )}
-
-            <div className="checkout-grid-layout">
-                <div className="checkout-left-flow">
-                    {/* Selected Products */}
-                    <div className="checkout-card-box">
-                        <div className="checkout-card-title">
-                            <h3><ShoppingBag size={18} /> Review Selected Products ({cartItems.length})</h3>
-                        </div>
-                        <div className="checkout-items-list">
-                            {cartItems.map((item) => (
-                                <div key={item.id} className="checkout-product-row">
-                                    <img src={item.image} alt={item.name} className="checkout-thumb" />
-                                    <div className="checkout-prod-info">
-                                        <h4>{item.name}</h4>
-                                        <small>Qty: <strong>{item.quantity}</strong> · {item.unit}</small>
-                                    </div>
-                                    <strong className="checkout-prod-price">₹{item.price * item.quantity}</strong>
-                                </div>
-                            ))}
-                        </div>
+                {formError && (
+                    <div className="checkout-error-banner">
+                        <AlertCircle size={18} />
+                        <span>{formError}</span>
                     </div>
+                )}
 
-                    {/* Delivery Address */}
-                    <div className="checkout-card-box">
-                        <div className="checkout-card-title">
-                            <h3><MapPin size={18} /> Delivery Address</h3>
-                            <button
-                                type="button"
-                                disabled={isProcessing}
-                                onClick={() => setIsAddingNewAddr(!isAddingNewAddr)}
-                                style={{
-                                    fontSize: 12,
-                                    fontWeight: 700,
-                                    color: "#0f172a",
-                                    background: "#f1f5f9",
-                                    padding: "6px 12px",
-                                    borderRadius: 8,
-                                    border: "none",
-                                    cursor: isProcessing ? "not-allowed" : "pointer"
-                                }}
-                            >
-                                <Plus size={12} style={{ verticalAlign: "middle" }} /> {isAddingNewAddr ? "Close Form" : "Add Address"}
-                            </button>
-                        </div>
-
-                        {addresses.length === 0 && !isAddingNewAddr && (
-                            <div className="empty-address-notice">
-                                No delivery address saved yet. Click <strong>+ Add Address</strong> to continue.
+                <div className="checkout-grid-layout">
+                    <div className="checkout-left-flow">
+                        <div className="checkout-card-box">
+                            <div className="checkout-card-title">
+                                <h3><ShoppingBag size={18} /> Review Selected Products ({cartItems.length})</h3>
                             </div>
-                        )}
-
-                        {isAddingNewAddr && (
-                            <form onSubmit={handleCreateInlineAddress} className="new-address-form">
-                                <div className="form-row-duo">
-                                    <input
-                                        type="text"
-                                        className="form-input-control"
-                                        placeholder="Label (e.g. Home / Farm)"
-                                        value={inlineTag}
-                                        onChange={(e) => setInlineTag(e.target.value)}
-                                        disabled={isProcessing}
-                                        required
-                                    />
-                                    <input
-                                        type="tel"
-                                        className="form-input-control"
-                                        placeholder="10-digit Mobile Number"
-                                        maxLength="10"
-                                        value={inlinePhone}
-                                        onChange={(e) => setInlinePhone(e.target.value.replace(/\D/g, ""))}
-                                        disabled={isProcessing}
-                                        required
-                                    />
-                                </div>
-                                <input
-                                    type="text"
-                                    className="form-input-control"
-                                    placeholder="Street / Locality / Village Road"
-                                    value={inlineStreet}
-                                    onChange={(e) => setInlineStreet(e.target.value)}
-                                    disabled={isProcessing}
-                                    required
-                                />
-                                <div className="form-row-duo">
-                                    <input
-                                        type="text"
-                                        className="form-input-control"
-                                        placeholder="City, State"
-                                        value={inlineCity}
-                                        onChange={(e) => setInlineCity(e.target.value)}
-                                        disabled={isProcessing}
-                                        required
-                                    />
-                                    <input
-                                        type="text"
-                                        className="form-input-control"
-                                        placeholder="6-digit Pincode"
-                                        maxLength="6"
-                                        value={inlinePincode}
-                                        onChange={(e) => setInlinePincode(e.target.value.replace(/\D/g, ""))}
-                                        disabled={isProcessing}
-                                        required
-                                    />
-                                </div>
-                                <button type="submit" className="btn-apply-coupon" disabled={isSavingAddress || isProcessing}>
-                                    {isSavingAddress ? "Saving..." : "Save & Select Address"}
-                                </button>
-                            </form>
-                        )}
-
-                        {addresses.length > 0 && (
-                            <div className="address-selector-grid">
-                                {addresses.map((addr) => (
-                                    <div
-                                        key={addr.id}
-                                        className={`address-option-card ${selectedAddressId === addr.id ? "selected" : ""}`}
-                                        onClick={() => {
-                                            if (isProcessing) return;
-                                            setSelectedAddressId(addr.id);
-                                            setFormError("");
-                                        }}
-                                    >
-                                        <span className="address-tag-pill">{addr.tag}</span>
-                                        <h5>{addr.fullName}</h5>
-                                        <p>{addr.street}</p>
-                                        <p>{addr.city} - {addr.pincode}</p>
-                                        <small>Phone: {addr.phone}</small>
+                            <div className="checkout-items-list">
+                                {cartItems.map((item) => (
+                                    <div key={item.id} className="checkout-product-row">
+                                        <img src={item.image} alt={item.name} className="checkout-thumb" />
+                                        <div className="checkout-prod-info">
+                                            <h4>{item.name}</h4>
+                                            <small>Qty: <strong>{item.quantity}</strong> · {item.unit}</small>
+                                        </div>
+                                        <strong className="checkout-prod-price">₹{item.price * item.quantity}</strong>
                                     </div>
                                 ))}
                             </div>
+                        </div>
+
+                        <div className="checkout-card-box">
+                            <div className="checkout-card-title">
+                                <h3><MapPin size={18} /> Delivery Address</h3>
+                                <button
+                                    type="button"
+                                    disabled={isProcessing}
+                                    onClick={() => setIsAddingNewAddr(!isAddingNewAddr)}
+                                    style={{
+                                        fontSize: 12,
+                                        fontWeight: 700,
+                                        color: "#0f172a",
+                                        background: "#f1f5f9",
+                                        padding: "6px 12px",
+                                        borderRadius: 8,
+                                        border: "none",
+                                        cursor: isProcessing ? "not-allowed" : "pointer"
+                                    }}
+                                >
+                                    <Plus size={12} style={{ verticalAlign: "middle" }} /> {isAddingNewAddr ? "Close Form" : "Add Address"}
+                                </button>
+                            </div>
+
+                            {addresses.length === 0 && !isAddingNewAddr && (
+                                <div className="empty-address-notice">
+                                    No delivery address saved yet. Click <strong>+ Add Address</strong> to continue.
+                                </div>
+                            )}
+
+                            {isAddingNewAddr && (
+                                <form onSubmit={handleCreateInlineAddress} className="new-address-form">
+                                    <div className="form-row-duo">
+                                        <input
+                                            type="text"
+                                            className="form-input-control"
+                                            placeholder="Label (e.g. Home / Farm)"
+                                            value={inlineTag}
+                                            onChange={(e) => setInlineTag(e.target.value)}
+                                            disabled={isProcessing}
+                                            required
+                                        />
+                                        <input
+                                            type="tel"
+                                            className="form-input-control"
+                                            placeholder="10-digit Mobile Number"
+                                            maxLength="10"
+                                            value={inlinePhone}
+                                            onChange={(e) => setInlinePhone(e.target.value.replace(/\D/g, ""))}
+                                            disabled={isProcessing}
+                                            required
+                                        />
+                                    </div>
+                                    <input
+                                        type="text"
+                                        className="form-input-control"
+                                        placeholder="Street / Locality / Village Road"
+                                        value={inlineStreet}
+                                        onChange={(e) => setInlineStreet(e.target.value)}
+                                        disabled={isProcessing}
+                                        required
+                                    />
+                                    <div className="form-row-duo">
+                                        <input
+                                            type="text"
+                                            className="form-input-control"
+                                            placeholder="City, State"
+                                            value={inlineCity}
+                                            onChange={(e) => setInlineCity(e.target.value)}
+                                            disabled={isProcessing}
+                                            required
+                                        />
+                                        <input
+                                            type="text"
+                                            className="form-input-control"
+                                            placeholder="6-digit Pincode"
+                                            maxLength="6"
+                                            value={inlinePincode}
+                                            onChange={(e) => setInlinePincode(e.target.value.replace(/\D/g, ""))}
+                                            disabled={isProcessing}
+                                            required
+                                        />
+                                    </div>
+                                    <button type="submit" className="btn-apply-coupon" disabled={isSavingAddress || isProcessing}>
+                                        {isSavingAddress ? "Saving..." : "Save & Select Address"}
+                                    </button>
+                                </form>
+                            )}
+
+                            {addresses.length > 0 && (
+                                <div className="address-selector-grid">
+                                    {addresses.map((addr) => (
+                                        <div
+                                            key={addr.id}
+                                            className={`address-option-card ${selectedAddressId === addr.id ? "selected" : ""}`}
+                                            onClick={() => {
+                                                if (isProcessing) return;
+                                                setSelectedAddressId(addr.id);
+                                                setFormError("");
+                                            }}
+                                        >
+                                            <span className="address-tag-pill">{addr.tag}</span>
+                                            <h5>{addr.fullName}</h5>
+                                            <p>{addr.street}</p>
+                                            <p>{addr.city} - {addr.pincode}</p>
+                                            <small>Phone: {addr.phone}</small>
+                                        </div>
+                                    ))}
+                                </div>
+                            )}
+                        </div>
+                    </div>
+
+                    <div className="checkout-right-summary">
+                        <div className="order-summary-box">
+                            <h3>Delivery Options</h3>
+                            <div className="delivery-type-options">
+                                <label className={`dlv-type-card ${deliveryType === "Standard" ? "selected" : ""}`}>
+                                    <input
+                                        type="radio"
+                                        name="delivery"
+                                        checked={deliveryType === "Standard"}
+                                        disabled={isProcessing}
+                                        onChange={() => setDeliveryType("Standard")}
+                                    />
+                                    <div className="dlv-meta">
+                                        <strong>Standard Delivery</strong>
+                                        <span>30 - 35 mins</span>
+                                    </div>
+                                    <span className="dlv-fee free">FREE</span>
+                                </label>
+
+                                <label className={`dlv-type-card ${deliveryType === "Fast" ? "selected" : ""}`}>
+                                    <input
+                                        type="radio"
+                                        name="delivery"
+                                        checked={deliveryType === "Fast"}
+                                        disabled={isProcessing}
+                                        onChange={() => setDeliveryType("Fast")}
+                                    />
+                                    <div className="dlv-meta">
+                                        <strong>
+                                            Fast Track{" "}
+                                            <Zap size={12} color="#f59e0b" fill="#f59e0b" style={{ display: "inline", verticalAlign: "middle" }} />
+                                        </strong>
+                                        <span>20 - 25 mins</span>
+                                    </div>
+                                    <span className="dlv-fee">₹25</span>
+                                </label>
+
+                                <label className={`dlv-type-card ${deliveryType === "Schedule" ? "selected" : ""}`}>
+                                    <input
+                                        type="radio"
+                                        name="delivery"
+                                        checked={deliveryType === "Schedule"}
+                                        disabled={isProcessing}
+                                        onChange={() => setDeliveryType("Schedule")}
+                                    />
+                                    <div className="dlv-meta">
+                                        <strong>
+                                            Choose Time <Clock size={12} style={{ display: "inline", verticalAlign: "middle" }} />
+                                        </strong>
+                                        <span>Schedule ahead (up to 3 days)</span>
+                                    </div>
+                                </label>
+
+                                {deliveryType === "Schedule" && (
+                                    <div className="schedule-inputs animate-slide-down">
+                                        <input
+                                            type="date"
+                                            className="form-input-control"
+                                            min={todayStr}
+                                            max={maxDateStr}
+                                            value={scheduledDate}
+                                            disabled={isProcessing}
+                                            onChange={(e) => setScheduledDate(e.target.value)}
+                                            required
+                                        />
+                                        <input
+                                            type="time"
+                                            className="form-input-control"
+                                            value={scheduledTime}
+                                            disabled={isProcessing}
+                                            onChange={(e) => setScheduledTime(e.target.value)}
+                                            required
+                                        />
+                                    </div>
+                                )}
+                            </div>
+                        </div>
+
+                        <div className="order-summary-box">
+                            <h3>Order Summary</h3>
+
+                            <div className="payment-methods-grid" style={{ marginBottom: 14 }}>
+                                <label
+                                    className={`payment-method-row ${paymentMethod === "Razorpay" ? "selected" : ""}`}
+                                    style={{ padding: "12px 14px" }}
+                                >
+                                    <input
+                                        type="radio"
+                                        name="payment"
+                                        value="Razorpay"
+                                        checked={paymentMethod === "Razorpay"}
+                                        disabled={isProcessing}
+                                        onChange={(e) => setPaymentMethod(e.target.value)}
+                                    />
+                                    <span style={{ fontSize: 13, fontWeight: 700, display: "flex", alignItems: "center", gap: 6 }}>
+                                        UPI / Card / NetBanking (Razorpay) <ShieldCheck size={14} color="#16a34a" />
+                                    </span>
+                                </label>
+
+                                <label
+                                    className={`payment-method-row ${paymentMethod === "Cash on Delivery" ? "selected" : ""}`}
+                                    style={{ padding: "12px 14px" }}
+                                >
+                                    <input
+                                        type="radio"
+                                        name="payment"
+                                        value="Cash on Delivery"
+                                        checked={paymentMethod === "Cash on Delivery"}
+                                        disabled={isProcessing}
+                                        onChange={(e) => setPaymentMethod(e.target.value)}
+                                    />
+                                    <span style={{ fontSize: 13, fontWeight: 700 }}>Cash on Delivery</span>
+                                </label>
+                            </div>
+
+                            <div>
+                                <div className="coupon-input-group">
+                                    <input
+                                        type="text"
+                                        placeholder="Promo code (e.g. KISAN10)"
+                                        className="form-input-control"
+                                        value={couponCode}
+                                        disabled={isProcessing}
+                                        onChange={(e) => setCouponCode(e.target.value)}
+                                    />
+                                    <button type="button" className="btn-apply-coupon" onClick={handleApplyCoupon} disabled={isProcessing}>
+                                        Apply
+                                    </button>
+                                </div>
+                                {appliedDiscount > 0 && (
+                                    <span className="coupon-active-badge">
+                                        <CheckCircle2 size={13} /> {appliedCouponName}
+                                    </span>
+                                )}
+                            </div>
+
+                            <div className="summary-calc-row" style={{ marginTop: 12 }}>
+                                <span>Items Subtotal</span>
+                                <strong>₹{subtotal}</strong>
+                            </div>
+                            {appliedDiscount > 0 && (
+                                <div className="summary-calc-row discount">
+                                    <span>Promotional Discount</span>
+                                    <strong>-₹{appliedDiscount}</strong>
+                                </div>
+                            )}
+                            <div className="summary-calc-row">
+                                <span>Delivery Fee</span>
+                                <strong style={{ color: deliveryFee === 0 ? "#16a34a" : "#0f172a" }}>
+                                    {deliveryFee === 0 ? "FREE" : `₹${deliveryFee}`}
+                                </strong>
+                            </div>
+                            <div className="summary-calc-row final-total">
+                                <span>Total Payable</span>
+                                <span>₹{grandTotal}</span>
+                            </div>
+
+                            <button
+                                type="button"
+                                className="btn-place-order-submit"
+                                onClick={handlePlaceOrderSubmit}
+                                disabled={isProcessing}
+                            >
+                                {isProcessing ? (
+                                    <>
+                                        <Loader2 size={16} className="spin-icon" />{" "}
+                                        {paymentMethod === "Razorpay" ? "Opening Payment..." : "Placing Order..."}
+                                    </>
+                                ) : paymentMethod === "Razorpay" ? (
+                                    `Pay ₹${grandTotal} with Razorpay`
+                                ) : (
+                                    `Place COD Order (₹${grandTotal})`
+                                )}
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            {/* ============================================================
+                MOBILE BILL-STYLE CHECKOUT VIEW (ONLY <= 768px)
+               ============================================================ */}
+            <div className="mobile-bill-checkout-view">
+                {/* 1. Compact Bill Top Header */}
+                <div className="mb-bill-topbar">
+                    <button
+                        type="button"
+                        className="mb-bill-back-btn"
+                        onClick={onBackToCart}
+                        disabled={isProcessing}
+                    >
+                        <ChevronLeft size={22} strokeWidth={2.4} />
+                        <span>Bill</span>
+                    </button>
+
+                    <span className="mb-bill-items-pill">
+                        {totalItemsQty} {totalItemsQty === 1 ? "Item" : "Items"}
+                    </span>
+                </div>
+
+                {formError && (
+                    <div className="mb-bill-error-alert">
+                        <AlertCircle size={16} />
+                        <span>{formError}</span>
+                    </div>
+                )}
+
+                {/* 2. Customer & Delivery Address Card */}
+                <div className="mb-bill-card mb-customer-card">
+                    <div className="mb-customer-summary-row">
+                        <div className="mb-customer-avatar">{userInitials}</div>
+                        <div className="mb-customer-meta">
+                            <strong>{user?.name || "Customer"}</strong>
+                            <span>
+                                {selectedAddress
+                                    ? `${selectedAddress.phone} · ${selectedAddress.tag} (${selectedAddress.city})`
+                                    : "Add delivery address to continue"}
+                            </span>
+                        </div>
+                        <button
+                            type="button"
+                            className="mb-change-link-btn"
+                            onClick={() => setShowMobileAddressPanel(!showMobileAddressPanel)}
+                        >
+                            {showMobileAddressPanel ? "Done" : "Change"}
+                        </button>
+                    </div>
+
+                    {showMobileAddressPanel && (
+                        <div className="mb-address-drawer">
+                            {addresses.length > 0 && (
+                                <div className="mb-saved-addr-list">
+                                    {addresses.map((addr) => (
+                                        <div
+                                            key={addr.id}
+                                            className={`mb-addr-pill-item ${selectedAddressId === addr.id ? "selected" : ""}`}
+                                            onClick={() => {
+                                                setSelectedAddressId(addr.id);
+                                                setShowMobileAddressPanel(false);
+                                                setFormError("");
+                                            }}
+                                        >
+                                            <div>
+                                                <strong>{addr.tag}</strong> · <span>{addr.phone}</span>
+                                                <p>{addr.street}, {addr.city} - {addr.pincode}</p>
+                                            </div>
+                                            {selectedAddressId === addr.id && (
+                                                <CheckCircle2 size={16} color="#065f46" />
+                                            )}
+                                        </div>
+                                    ))}
+                                </div>
+                            )}
+
+                            <button
+                                type="button"
+                                className="mb-add-new-addr-toggle"
+                                onClick={() => setIsAddingNewAddr(!isAddingNewAddr)}
+                            >
+                                <Plus size={14} /> {isAddingNewAddr ? "Cancel New Address" : "Add New Address"}
+                            </button>
+
+                            {isAddingNewAddr && (
+                                <form onSubmit={handleCreateInlineAddress} className="mb-inline-addr-form">
+                                    <div className="mb-form-duo">
+                                        <input
+                                            type="text"
+                                            placeholder="Label (Home/Farm)"
+                                            value={inlineTag}
+                                            onChange={(e) => setInlineTag(e.target.value)}
+                                            required
+                                        />
+                                        <input
+                                            type="tel"
+                                            placeholder="10-digit Mobile"
+                                            maxLength="10"
+                                            value={inlinePhone}
+                                            onChange={(e) => setInlinePhone(e.target.value.replace(/\D/g, ""))}
+                                            required
+                                        />
+                                    </div>
+                                    <input
+                                        type="text"
+                                        placeholder="Street / Locality / Village"
+                                        value={inlineStreet}
+                                        onChange={(e) => setInlineStreet(e.target.value)}
+                                        required
+                                    />
+                                    <div className="mb-form-duo">
+                                        <input
+                                            type="text"
+                                            placeholder="City, State"
+                                            value={inlineCity}
+                                            onChange={(e) => setInlineCity(e.target.value)}
+                                            required
+                                        />
+                                        <input
+                                            type="text"
+                                            placeholder="6-digit Pincode"
+                                            maxLength="6"
+                                            value={inlinePincode}
+                                            onChange={(e) => setInlinePincode(e.target.value.replace(/\D/g, ""))}
+                                            required
+                                        />
+                                    </div>
+                                    <button type="submit" className="mb-save-addr-btn" disabled={isSavingAddress}>
+                                        {isSavingAddress ? "Saving..." : "Save & Use Address"}
+                                    </button>
+                                </form>
+                            )}
+                        </div>
+                    )}
+                </div>
+
+                {/* 3. Compact Itemized Bill Card (Small 42x42 Thumbnails) */}
+                <div className="mb-bill-card mb-items-card">
+                    <div className="mb-compact-items-list">
+                        {cartItems.map((item) => (
+                            <div key={item.id} className="mb-compact-item-row">
+                                <img
+                                    src={item.image}
+                                    alt={item.name}
+                                    className="mb-compact-thumb"
+                                />
+                                <div className="mb-compact-item-info">
+                                    <h4>{item.name}</h4>
+                                    <span>₹{item.price} each · {item.unit}</span>
+                                </div>
+
+                                {onUpdateQuantity ? (
+                                    <div className="mb-compact-stepper">
+                                        <button
+                                            type="button"
+                                            onClick={() => onUpdateQuantity(item.id, item.quantity - 1)}
+                                            disabled={isProcessing}
+                                        >
+                                            −
+                                        </button>
+                                        <span>{item.quantity}</span>
+                                        <button
+                                            type="button"
+                                            onClick={() => onUpdateQuantity(item.id, item.quantity + 1)}
+                                            disabled={isProcessing}
+                                        >
+                                            +
+                                        </button>
+                                    </div>
+                                ) : (
+                                    <span className="mb-compact-qty-badge">×{item.quantity}</span>
+                                )}
+
+                                <strong className="mb-compact-line-total">
+                                    ₹{item.price * item.quantity}
+                                </strong>
+                            </div>
+                        ))}
+                    </div>
+
+                    {/* Bill Breakdown Footer inside Card */}
+                    <div className="mb-bill-breakdown">
+                        <div className="mb-breakdown-row">
+                            <span>Items ({totalItemsQty})</span>
+                            <strong>₹{subtotal.toFixed(2)}</strong>
+                        </div>
+                        <div className="mb-breakdown-row">
+                            <span>Delivery ({deliveryType})</span>
+                            <strong style={{ color: deliveryFee === 0 ? "#065f46" : "#0f172a" }}>
+                                {deliveryFee === 0 ? "FREE" : `₹${deliveryFee.toFixed(2)}`}
+                            </strong>
+                        </div>
+                        {appliedDiscount > 0 && (
+                            <div className="mb-breakdown-row discount">
+                                <span>Coupon ({couponCode})</span>
+                                <strong>−₹{appliedDiscount.toFixed(2)}</strong>
+                            </div>
                         )}
+                        <div className="mb-breakdown-row muted">
+                            <span>GST incl. · CGST ₹{halfGst} + SGST ₹{halfGst}</span>
+                            <span>₹{estimatedGst}</span>
+                        </div>
                     </div>
                 </div>
 
-                {/* Right Column: Delivery Options + Order Summary */}
-                <div className="checkout-right-summary">
-                    <div className="order-summary-box">
-                        <h3>Delivery Options</h3>
-                        <div className="delivery-type-options">
-                            <label className={`dlv-type-card ${deliveryType === "Standard" ? "selected" : ""}`}>
-                                <input
-                                    type="radio"
-                                    name="delivery"
-                                    checked={deliveryType === "Standard"}
-                                    disabled={isProcessing}
-                                    onChange={() => setDeliveryType("Standard")}
-                                />
-                                <div className="dlv-meta">
-                                    <strong>Standard Delivery</strong>
-                                    <span>30 - 35 mins</span>
-                                </div>
-                                <span className="dlv-fee free">FREE</span>
-                            </label>
+                {/* 4. Action Buttons Below Product Details: Apply Coupons & Delivery Options */}
+                <div className="mb-quick-actions-strip">
+                    <button
+                        type="button"
+                        className={`mb-quick-action-btn ${appliedDiscount > 0 ? "has-active" : ""}`}
+                        onClick={() => {
+                            setShowMobileCouponPanel(!showMobileCouponPanel);
+                            setShowMobileDeliveryPanel(false);
+                        }}
+                    >
+                        <Tag size={15} />
+                        <span>{appliedDiscount > 0 ? appliedCouponName : "Apply Coupon"}</span>
+                        <ChevronDown size={14} className={showMobileCouponPanel ? "rotated" : ""} />
+                    </button>
 
-                            <label className={`dlv-type-card ${deliveryType === "Fast" ? "selected" : ""}`}>
-                                <input
-                                    type="radio"
-                                    name="delivery"
-                                    checked={deliveryType === "Fast"}
-                                    disabled={isProcessing}
-                                    onChange={() => setDeliveryType("Fast")}
-                                />
-                                <div className="dlv-meta">
-                                    <strong>
-                                        Fast Track{" "}
-                                        <Zap size={12} color="#f59e0b" fill="#f59e0b" style={{ display: "inline", verticalAlign: "middle" }} />
-                                    </strong>
-                                    <span>20 - 25 mins</span>
-                                </div>
-                                <span className="dlv-fee">₹25</span>
-                            </label>
+                    <button
+                        type="button"
+                        className="mb-quick-action-btn"
+                        onClick={() => {
+                            setShowMobileDeliveryPanel(!showMobileDeliveryPanel);
+                            setShowMobileCouponPanel(false);
+                        }}
+                    >
+                        <Truck size={15} />
+                        <span>{deliveryType} Delivery</span>
+                        <ChevronDown size={14} className={showMobileDeliveryPanel ? "rotated" : ""} />
+                    </button>
+                </div>
 
-                            <label className={`dlv-type-card ${deliveryType === "Schedule" ? "selected" : ""}`}>
-                                <input
-                                    type="radio"
-                                    name="delivery"
-                                    checked={deliveryType === "Schedule"}
-                                    disabled={isProcessing}
-                                    onChange={() => setDeliveryType("Schedule")}
-                                />
-                                <div className="dlv-meta">
-                                    <strong>
-                                        Choose Time <Clock size={12} style={{ display: "inline", verticalAlign: "middle" }} />
-                                    </strong>
-                                    <span>Schedule ahead (up to 3 days)</span>
-                                </div>
-                            </label>
-
-                            {deliveryType === "Schedule" && (
-                                <div className="schedule-inputs animate-slide-down">
-                                    <input
-                                        type="date"
-                                        className="form-input-control"
-                                        min={todayStr}
-                                        max={maxDateStr}
-                                        value={scheduledDate}
-                                        disabled={isProcessing}
-                                        onChange={(e) => setScheduledDate(e.target.value)}
-                                        required
-                                    />
-                                    <input
-                                        type="time"
-                                        className="form-input-control"
-                                        value={scheduledTime}
-                                        disabled={isProcessing}
-                                        onChange={(e) => setScheduledTime(e.target.value)}
-                                        required
-                                    />
-                                </div>
-                            )}
+                {/* Expandable Coupon Drawer */}
+                {showMobileCouponPanel && (
+                    <div className="mb-bill-card mb-expandable-box">
+                        <div className="mb-coupon-input-row">
+                            <input
+                                type="text"
+                                placeholder="Enter promo code"
+                                value={couponCode}
+                                onChange={(e) => setCouponCode(e.target.value)}
+                            />
+                            <button type="button" onClick={handleApplyCoupon}>
+                                Apply
+                            </button>
+                        </div>
+                        <div className="mb-coupon-chips">
+                            {["KISAN10", "SUPER20", "COMEBACK10"].map((code) => (
+                                <button
+                                    key={code}
+                                    type="button"
+                                    className={`mb-coupon-chip ${couponCode === code && appliedDiscount > 0 ? "active" : ""}`}
+                                    onClick={() => applyPromoCodeValue(code)}
+                                >
+                                    {code}
+                                </button>
+                            ))}
                         </div>
                     </div>
+                )}
 
-                    <div className="order-summary-box">
-                        <h3>Order Summary</h3>
-
-                        <div className="payment-methods-grid" style={{ marginBottom: 14 }}>
-                            <label
-                                className={`payment-method-row ${paymentMethod === "Razorpay" ? "selected" : ""}`}
-                                style={{ padding: "12px 14px" }}
+                {/* Expandable Delivery Option Drawer */}
+                {showMobileDeliveryPanel && (
+                    <div className="mb-bill-card mb-expandable-box">
+                        <div className="mb-dlv-pills">
+                            <button
+                                type="button"
+                                className={deliveryType === "Standard" ? "active" : ""}
+                                onClick={() => setDeliveryType("Standard")}
                             >
-                                <input
-                                    type="radio"
-                                    name="payment"
-                                    value="Razorpay"
-                                    checked={paymentMethod === "Razorpay"}
-                                    disabled={isProcessing}
-                                    onChange={(e) => setPaymentMethod(e.target.value)}
-                                />
-                                <span style={{ fontSize: 13, fontWeight: 700, display: "flex", alignItems: "center", gap: 6 }}>
-                                    UPI / Card / NetBanking (Razorpay) <ShieldCheck size={14} color="#16a34a" />
-                                </span>
-                            </label>
-
-                            <label
-                                className={`payment-method-row ${paymentMethod === "Cash on Delivery" ? "selected" : ""}`}
-                                style={{ padding: "12px 14px" }}
+                                <strong>Standard</strong>
+                                <small>30-35m · FREE</small>
+                            </button>
+                            <button
+                                type="button"
+                                className={deliveryType === "Fast" ? "active" : ""}
+                                onClick={() => setDeliveryType("Fast")}
                             >
-                                <input
-                                    type="radio"
-                                    name="payment"
-                                    value="Cash on Delivery"
-                                    checked={paymentMethod === "Cash on Delivery"}
-                                    disabled={isProcessing}
-                                    onChange={(e) => setPaymentMethod(e.target.value)}
-                                />
-                                <span style={{ fontSize: 13, fontWeight: 700 }}>Cash on Delivery</span>
-                            </label>
+                                <strong>Fast Track</strong>
+                                <small>20-25m · ₹25</small>
+                            </button>
+                            <button
+                                type="button"
+                                className={deliveryType === "Schedule" ? "active" : ""}
+                                onClick={() => setDeliveryType("Schedule")}
+                            >
+                                <strong>Schedule</strong>
+                                <small>Pick slot</small>
+                            </button>
                         </div>
 
-                        <div>
-                            <div className="coupon-input-group">
+                        {deliveryType === "Schedule" && (
+                            <div className="mb-form-duo" style={{ marginTop: 10 }}>
                                 <input
-                                    type="text"
-                                    placeholder="Promo code (e.g. KISAN10)"
-                                    className="form-input-control"
-                                    value={couponCode}
-                                    disabled={isProcessing}
-                                    onChange={(e) => setCouponCode(e.target.value)}
+                                    type="date"
+                                    min={todayStr}
+                                    max={maxDateStr}
+                                    value={scheduledDate}
+                                    onChange={(e) => setScheduledDate(e.target.value)}
                                 />
-                                <button type="button" className="btn-apply-coupon" onClick={handleApplyCoupon} disabled={isProcessing}>
-                                    Apply
-                                </button>
-                            </div>
-                            {appliedDiscount > 0 && (
-                                <span className="coupon-active-badge">
-                                    <CheckCircle2 size={13} /> {appliedCouponName}
-                                </span>
-                            )}
-                        </div>
-
-                        <div className="summary-calc-row" style={{ marginTop: 12 }}>
-                            <span>Items Subtotal</span>
-                            <strong>₹{subtotal}</strong>
-                        </div>
-                        {appliedDiscount > 0 && (
-                            <div className="summary-calc-row discount">
-                                <span>Promotional Discount</span>
-                                <strong>-₹{appliedDiscount}</strong>
+                                <input
+                                    type="time"
+                                    value={scheduledTime}
+                                    onChange={(e) => setScheduledTime(e.target.value)}
+                                />
                             </div>
                         )}
-                        <div className="summary-calc-row">
-                            <span>Delivery Fee</span>
-                            <strong style={{ color: deliveryFee === 0 ? "#16a34a" : "#0f172a" }}>
-                                {deliveryFee === 0 ? "FREE" : `₹${deliveryFee}`}
-                            </strong>
-                        </div>
-                        <div className="summary-calc-row final-total">
-                            <span>Total Payable</span>
-                            <span>₹{grandTotal}</span>
-                        </div>
+                    </div>
+                )}
+
+                {/* 5. Fixed Bottom Payment Dock (Matches Screenshot 2) */}
+                <div className="mb-bottom-payment-dock">
+                    <div className="mb-dock-total-row">
+                        <span className="mb-dock-label">To pay</span>
+                        <strong className="mb-dock-amount">₹{grandTotal}</strong>
+                    </div>
+
+                    {/* 3 Payment Method Tiles: Razorpay | Cash on Delivery | Udhar */}
+                    <div className="mb-payment-tiles-grid">
+                        <button
+                            type="button"
+                            className={`mb-pay-tile ${paymentMethod === "Razorpay" ? "selected" : ""}`}
+                            onClick={() => setPaymentMethod("Razorpay")}
+                            disabled={isProcessing}
+                        >
+                            <CreditCard size={20} />
+                            <span className="mb-pay-tile-title">Razorpay</span>
+                            <small className="mb-pay-tile-sub">UPI / Card</small>
+                        </button>
 
                         <button
                             type="button"
-                            className="btn-place-order-submit"
-                            onClick={handlePlaceOrderSubmit}
+                            className={`mb-pay-tile ${paymentMethod === "Cash on Delivery" ? "selected" : ""}`}
+                            onClick={() => setPaymentMethod("Cash on Delivery")}
                             disabled={isProcessing}
                         >
-                            {isProcessing ? (
-                                <>
-                                    <Loader2 size={16} className="spin-icon" />{" "}
-                                    {paymentMethod === "Razorpay" ? "Opening Payment..." : "Placing Order..."}
-                                </>
-                            ) : paymentMethod === "Razorpay" ? (
-                                `Pay ₹${grandTotal} with Razorpay`
-                            ) : (
-                                `Place COD Order (₹${grandTotal})`
-                            )}
+                            <Banknote size={20} />
+                            <span className="mb-pay-tile-title">Cash</span>
+                            <small className="mb-pay-tile-sub">On Delivery</small>
+                        </button>
+
+                        <button
+                            type="button"
+                            className={`mb-pay-tile ${paymentMethod === "Udhar" ? "selected" : ""} ${!isUdharEligible ? "locked" : ""}`}
+                            onClick={() => {
+                                if (isUdharEligible) {
+                                    setPaymentMethod("Udhar");
+                                }
+                            }}
+                            disabled={!isUdharEligible || isProcessing}
+                            title={
+                                isUdharEligible
+                                    ? "Pay within 15 days"
+                                    : `Requires >10 orders (${completedOrdersCount}/10 completed)`
+                            }
+                        >
+                            {isUdharEligible ? <FileText size={20} /> : <Lock size={18} />}
+                            <span className="mb-pay-tile-title">Udhar</span>
+                            <small className="mb-pay-tile-sub">
+                                {isUdharEligible ? "15 Days" : `${completedOrdersCount}/10 Orders`}
+                            </small>
+                        </button>
+                    </div>
+
+                    {/* Auto-shown 15-Day Udhar Terms Notice when Udhar is selected */}
+                    {paymentMethod === "Udhar" && isUdharEligible && (
+                        <div className="mb-udhar-terms-notice">
+                            <AlertTriangle size={16} />
+                            <p>
+                                <strong>15-Day Udhar Terms:</strong> You must pay{" "}
+                                <strong>₹{grandTotal}</strong> within <strong>15 days</strong> of
+                                placing this order. If unpaid after 15 days, your account and Udhar
+                                facility will be placed <strong>on hold</strong> until cleared.
+                            </p>
+                        </div>
+                    )}
+
+                    {/* Primary Dark Green CTA Button */}
+                    <button
+                        type="button"
+                        className="mb-dock-submit-btn"
+                        onClick={handlePlaceOrderSubmit}
+                        disabled={isProcessing}
+                    >
+                        {isProcessing ? (
+                            <>
+                                <Loader2 size={18} className="spin-icon" />
+                                <span>
+                                    {paymentMethod === "Razorpay"
+                                        ? "Opening Razorpay..."
+                                        : "Confirming Order..."}
+                                </span>
+                            </>
+                        ) : paymentMethod === "Razorpay" ? (
+                            `Pay ₹${grandTotal} by Razorpay`
+                        ) : paymentMethod === "Udhar" ? (
+                            `Confirm ₹${grandTotal} on Udhar`
+                        ) : (
+                            `Place COD Order · ₹${grandTotal}`
+                        )}
+                    </button>
+
+                    {/* Footer Quick Links Row */}
+                    <div className="mb-dock-footer-links">
+                        <button
+                            type="button"
+                            onClick={() => {
+                                setShowMobileCouponPanel(true);
+                                window.scrollTo({ top: document.body.scrollHeight, behavior: "smooth" });
+                            }}
+                        >
+                            Apply coupon
+                        </button>
+                        <button
+                            type="button"
+                            onClick={() => {
+                                setShowMobileDeliveryPanel(true);
+                                window.scrollTo({ top: document.body.scrollHeight, behavior: "smooth" });
+                            }}
+                        >
+                            Home delivery
+                        </button>
+                        <button
+                            type="button"
+                            onClick={() => {
+                                setShowMobileAddressPanel(true);
+                                window.scrollTo({ top: 0, behavior: "smooth" });
+                            }}
+                        >
+                            Change address
                         </button>
                     </div>
                 </div>

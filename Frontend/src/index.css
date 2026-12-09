@@ -118,10 +118,28 @@ main {
     flex: 1;
 }
 
-/* Adjust the padding for mobile screens */
+/* Adjust the padding & remove mobile tap highlight for mobile screens */
 @media (max-width: 768px) {
+    * {
+        -webkit-tap-highlight-color: transparent;
+        -webkit-touch-callout: none;
+        user-select: none;
+        -webkit-user-select: none;
+    }
+
+    input,
+    textarea,
+    select {
+        user-select: text;
+        -webkit-user-select: text;
+    }
+
     .app-root-shell {
         padding-top: 110px; /* <--- Mobile navbar is taller due to the search bar */
         padding-bottom: 60px; /* Protects bottom from mobile nav overlap */
+    }
+
+    .app-root-shell.is-checkout-route {
+        padding-bottom: 0;
     }
 }

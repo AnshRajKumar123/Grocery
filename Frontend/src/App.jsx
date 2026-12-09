@@ -17,12 +17,12 @@ import Footer from "./components/Footer";
 import { apiService } from "./services/api";
 
 // IMPORT SKELETON STYLES GLOBALLY
-import "./styles/Skeleton.css"; 
+import "./styles/Skeleton.css";
 
 export default function App() {
     const navigate = useNavigate();
-    const location = useLocation(); 
-    
+    const location = useLocation();
+
     const [activeSection, setActiveSection] = useState("fertilizer");
     const [cart, setCart] = useState(() => {
         const savedCart = localStorage.getItem('ksm_cart');
@@ -51,7 +51,7 @@ export default function App() {
             };
             fetchWishlist();
         } else {
-            setWishlist([]); 
+            setWishlist([]);
         }
     }, [currentUser]);
 
@@ -63,7 +63,7 @@ export default function App() {
         if (showSplash) {
             const timer = setTimeout(() => {
                 setShowSplash(false);
-                sessionStorage.setItem('ksm_splash_shown', 'true'); 
+                sessionStorage.setItem('ksm_splash_shown', 'true');
             }, 2500);
             return () => clearTimeout(timer);
         }
@@ -109,7 +109,11 @@ export default function App() {
             }
             return [...prevCart, { ...product, quantity: count }];
         });
-        setIsCartOpen(true);
+
+        // Only auto-open cart sidebar on desktop; mobile uses the floating cart bar
+        if (window.innerWidth > 768) {
+            setIsCartOpen(true);
+        }
     };
 
     const handleUpdateQuantity = (productId, newQuantity) => {
@@ -138,7 +142,7 @@ export default function App() {
             return newWishlist;
         });
 
-        try { await apiService.syncWishlist(currentUser.email, newWishlist); } 
+        try { await apiService.syncWishlist(currentUser.email, newWishlist); }
         catch (error) { console.error("Failed to sync wishlist", error); }
     };
 
@@ -164,16 +168,19 @@ export default function App() {
     const hideFooterOnRoutes = ['/auth'];
     const showFooter = !hideFooterOnRoutes.includes(location.pathname);
 
+    const cartTotal = cart.reduce((sum, item) => sum + item.price * item.quantity, 0);
+
     return (
-        <div className="app-root-shell">
+        <div className={`app-root-shell ${location.pathname === "/checkout" ? "is-checkout-route" : ""}`}>
             <ScrollToTop />
-            
+
             <Navbar
                 activeSection={activeSection}
                 setActiveSection={(sec) => { setActiveSection(sec); navigate('/'); }}
                 searchQuery={searchQuery}
                 setSearchQuery={setSearchQuery}
                 cartCount={totalCartCount}
+                cartTotal={cartTotal}
                 onOpenCart={() => setIsCartOpen(true)}
                 currentUser={currentUser}
                 onOpenAuth={() => navigate('/auth')}
@@ -214,7 +221,7 @@ export default function App() {
                             onLoginSuccess={(userData, token) => {
                                 if (token) localStorage.setItem('ksm_token', token);
                                 setCurrentUser(userData);
-                                navigate('/'); 
+                                navigate('/');
                             }}
                             onBackToStore={() => navigate('/')}
                         />
@@ -226,6 +233,7 @@ export default function App() {
                                 cartItems={cart}
                                 user={currentUser}
                                 onBackToCart={() => { navigate(-1); setIsCartOpen(true); }}
+                                onUpdateQuantity={handleUpdateQuantity}
                                 onOrderPlaced={(orderPayload) => {
                                     setCart([]);
                                     setActiveReceiptOrder(orderPayload);
@@ -256,7 +264,7 @@ export default function App() {
                                 onBack={() => navigate('/')}
                                 user={currentUser}
                                 onAddToCart={handleAddToCart}
-                                onViewReceipt={setActiveReceiptOrder} 
+                                onViewReceipt={setActiveReceiptOrder}
                             />
                         ) : <Navigate to="/auth" replace />
                     } />

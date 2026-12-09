@@ -1,4 +1,5 @@
 import React, { useState, useRef, useEffect } from "react";
+import { useLocation } from "react-router-dom";
 import "../styles/Navbar.css";
 import { STORE_INFO, SECTIONS_DATA, WebImage } from "../assets/asset";
 import {
@@ -7,6 +8,7 @@ import {
     User,
     LogIn,
     ChevronDown,
+    ChevronRight,
     Heart,
     Bell,
     Headphones,
@@ -23,6 +25,7 @@ export default function Navbar({
     searchQuery,
     setSearchQuery,
     cartCount,
+    cartTotal = 0,
     onOpenCart,
     currentUser,
     onOpenAuth,
@@ -33,10 +36,16 @@ export default function Navbar({
     onOpenCustomerService,
     onGoHome
 }) {
+    const location = useLocation();
+    const isCheckoutPage = location.pathname === "/checkout";
+
     const [isUserDropdownOpen, setIsUserDropdownOpen] = useState(false);
     const [isCategoryDropdownOpen, setIsCategoryDropdownOpen] = useState(false);
+    const [isMobileCategoryOpen, setIsMobileCategoryOpen] = useState(false);
+
     const userDropdownRef = useRef(null);
     const categoryDropdownRef = useRef(null);
+    const mobileCategoryRef = useRef(null);
 
     const currentSectionMeta = SECTIONS_DATA.find((s) => s.id === activeSection);
 
@@ -49,6 +58,9 @@ export default function Navbar({
             if (categoryDropdownRef.current && !categoryDropdownRef.current.contains(e.target)) {
                 setIsCategoryDropdownOpen(false);
             }
+            if (mobileCategoryRef.current && !mobileCategoryRef.current.contains(e.target)) {
+                setIsMobileCategoryOpen(false);
+            }
         };
         document.addEventListener("mousedown", handleClickOutside);
         return () => document.removeEventListener("mousedown", handleClickOutside);
@@ -56,11 +68,9 @@ export default function Navbar({
 
     return (
         <header className="master-header">
-            {/* Desktop & Tablet Main Unified Navbar */}
+            {/* Desktop & Tablet Main Unified Navbar (UNTOUCHED) */}
             <div className="main-nav-bar">
-                {/* Left Side: Category Dropdown & Logo/Name */}
                 <div className="nav-left-cluster">
-                    {/* Logo & Kisan SuperMall Brand */}
                     <div className="brand-identity" onClick={onGoHome} style={{ cursor: "pointer" }}>
                         <div className="brand-logo-frame">
                             <img
@@ -76,7 +86,6 @@ export default function Navbar({
                     </div>
                 </div>
 
-                {/* Middle: Search Box */}
                 <div className="nav-search-box">
                     <Search size={16} color="#64748b" />
                     <input
@@ -87,11 +96,7 @@ export default function Navbar({
                     />
                 </div>
 
-                {/* Right Side: User Menu / Login & Cart */}
                 <div className="nav-right-cluster">
-
-                    {/* User Profile Dropdown or Sign In Button */}
-
                     {currentUser ? (
                         <div className="user-dropdown-container" ref={userDropdownRef}>
                             <button
@@ -133,8 +138,13 @@ export default function Navbar({
                                         >
                                             <Heart size={15} /> My Wishlist
                                         </button>
-
-                                        <button type="button" className="mobile-nav-item" onClick={() => { if (onOpenOrders) onOpenOrders(); }}>
+                                        <button
+                                            type="button"
+                                            className="mobile-nav-item"
+                                            onClick={() => {
+                                                if (onOpenOrders) onOpenOrders();
+                                            }}
+                                        >
                                             <ClipboardList size={20} /><span>Orders</span>
                                         </button>
                                         <button
@@ -170,8 +180,6 @@ export default function Navbar({
                         </button>
                     )}
 
-
-                    {/* Category Dropdown */}
                     <div className="category-dropdown-wrapper" ref={categoryDropdownRef}>
                         <button
                             type="button"
@@ -205,7 +213,6 @@ export default function Navbar({
                         )}
                     </div>
 
-                    {/* Cart Button */}
                     <button
                         type="button"
                         className="cart-indicator-btn"
@@ -230,18 +237,42 @@ export default function Navbar({
                         />
                         <h1>Kisan SuperMall</h1>
                     </div>
-                    <div style={{ display: "flex", gap: 8 }}>
+
+                    <div className="mobile-category-wrapper" ref={mobileCategoryRef}>
                         <button
                             type="button"
-                            className="mobile-icon-action-btn"
-                            onClick={onOpenCart}
-                            aria-label="Cart"
+                            className="mobile-category-trigger"
+                            onClick={() => setIsMobileCategoryOpen(!isMobileCategoryOpen)}
+                            aria-label="Categories"
                         >
-                            <ShoppingBag size={20} />
-                            {cartCount > 0 && <span className="mobile-badge">{cartCount}</span>}
+                            <Menu size={16} />
+                            <span>Categories</span>
+                            <ChevronDown size={14} className={isMobileCategoryOpen ? "rotated" : ""} />
                         </button>
+
+                        {isMobileCategoryOpen && (
+                            <div className="mobile-category-menu">
+                                {SECTIONS_DATA.map((sec) => (
+                                    <button
+                                        key={sec.id}
+                                        type="button"
+                                        className={`mobile-category-item ${activeSection === sec.id ? "active" : ""}`}
+                                        onClick={() => {
+                                            setActiveSection(sec.id);
+                                            setSearchQuery("");
+                                            onGoHome();
+                                            setIsMobileCategoryOpen(false);
+                                        }}
+                                    >
+                                        <Package size={15} />
+                                        <span>{sec.title}</span>
+                                    </button>
+                                ))}
+                            </div>
+                        )}
                     </div>
                 </div>
+
                 {/* Mobile Search Bar */}
                 <div className="mobile-search-box">
                     <Search size={15} color="#64748b" />
@@ -254,62 +285,85 @@ export default function Navbar({
                 </div>
             </div>
 
-            {/* Mobile Bottom Navigation Bar */}
-            <nav className="mobile-bottom-navbar" aria-label="Mobile Navigation">
-                <button
-                    type="button"
-                    className="mobile-nav-item active"
-                    onClick={onGoHome}
-                >
-                    <Home size={20} />
-                    <span>Home</span>
-                </button>
-                <button
-                    type="button"
-                    className="mobile-nav-item"
-                    onClick={() => {
-                        if (onOpenWishlist) onOpenWishlist();
-                    }}
-                >
-                    <Heart size={20} />
-                    <span>Wishlist</span>
-                </button>
-                <button
-                    type="button"
-                    className="mobile-nav-item cart-center-fab"
+            {/* Mobile Floating Cart Summary Bar (Hidden on /checkout) */}
+            {!isCheckoutPage && cartCount > 0 && (
+                <div
+                    className="mobile-floating-cart-bar"
                     onClick={onOpenCart}
+                    role="button"
+                    tabIndex={0}
                 >
-                    <div className="fab-circle">
-                        <ShoppingBag size={20} color="#fff" />
-                        {cartCount > 0 && <span className="fab-count">{cartCount}</span>}
+                    <div className="mobile-floating-cart-left">
+                        <span className="mobile-floating-cart-sub">
+                            {cartCount} {cartCount === 1 ? "item" : "items"} · prices incl. GST
+                        </span>
+                        <strong className="mobile-floating-cart-total">₹{cartTotal}</strong>
                     </div>
-                    <span>Cart</span>
-                </button>
-                <button
-                    type="button"
-                    className="mobile-nav-item"
-                    onClick={() => {
-                        if (onOpenNotifications) onOpenNotifications();
-                    }}
-                >
-                    <Bell size={20} />
-                    <span>Alerts</span>
-                </button>
-                <button
-                    type="button"
-                    className="mobile-nav-item"
-                    onClick={() => {
-                        if (currentUser) {
-                            onOpenProfile();
-                        } else {
-                            onOpenAuth();
-                        }
-                    }}
-                >
-                    <User size={20} />
-                    <span>{currentUser ? "Profile" : "Login"}</span>
-                </button>
-            </nav>
+                    <div className="mobile-floating-cart-right">
+                        <span>View bill</span>
+                        <ChevronRight size={20} strokeWidth={2.5} />
+                    </div>
+                </div>
+            )}
+
+            {/* Mobile Bottom Navigation Bar (Hidden on /checkout) */}
+            {!isCheckoutPage && (
+                <nav className="mobile-bottom-navbar" aria-label="Mobile Navigation">
+                    <button
+                        type="button"
+                        className="mobile-nav-item active"
+                        onClick={onGoHome}
+                    >
+                        <Home size={20} />
+                        <span>Home</span>
+                    </button>
+                    <button
+                        type="button"
+                        className="mobile-nav-item"
+                        onClick={() => {
+                            if (onOpenWishlist) onOpenWishlist();
+                        }}
+                    >
+                        <Heart size={20} />
+                        <span>Wishlist</span>
+                    </button>
+                    <button
+                        type="button"
+                        className="mobile-nav-item cart-center-fab"
+                        onClick={onOpenCart}
+                    >
+                        <div className="fab-circle">
+                            <ShoppingBag size={20} color="#fff" />
+                            {cartCount > 0 && <span className="fab-count">{cartCount}</span>}
+                        </div>
+                        <span>Cart</span>
+                    </button>
+                    <button
+                        type="button"
+                        className="mobile-nav-item"
+                        onClick={() => {
+                            if (onOpenNotifications) onOpenNotifications();
+                        }}
+                    >
+                        <Bell size={20} />
+                        <span>Alerts</span>
+                    </button>
+                    <button
+                        type="button"
+                        className="mobile-nav-item"
+                        onClick={() => {
+                            if (currentUser) {
+                                onOpenProfile();
+                            } else {
+                                onOpenAuth();
+                            }
+                        }}
+                    >
+                        <User size={20} />
+                        <span>{currentUser ? "Profile" : "Login"}</span>
+                    </button>
+                </nav>
+            )}
         </header>
     );
 }
