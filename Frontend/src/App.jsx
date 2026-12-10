@@ -1,9 +1,10 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useCallback } from "react";
 import { Routes, Route, useNavigate, Navigate, useLocation } from "react-router-dom";
 import Navbar from "./components/Navbar";
 import StoreFront from "./components/StoreFront";
 import ProductDetails from "./components/ProductDetails";
 import CartDrawer from "./components/CartDrawer";
+import NotificationCenter from "./components/NotificationCenter";
 import CheckoutPage from "./components/CheckoutPage";
 import ProfilePage from "./components/ProfilePage";
 import AuthPage from "./components/AuthPage";
@@ -30,6 +31,8 @@ export default function App() {
     });
     const [wishlist, setWishlist] = useState([]);
     const [isCartOpen, setIsCartOpen] = useState(false);
+    const [isNotificationsOpen, setIsNotificationsOpen] = useState(false);
+    const [unreadAlertsCount, setUnreadAlertsCount] = useState(0);
     const [searchQuery, setSearchQuery] = useState("");
     const [selectedProduct, setSelectedProduct] = useState(null);
     const [currentUser, setCurrentUser] = useState(null);
@@ -39,8 +42,23 @@ export default function App() {
         localStorage.setItem('ksm_cart', JSON.stringify(cart));
     }, [cart]);
 
+    const refreshUnreadAlerts = useCallback(async (email) => {
+        if (!email) {
+            setUnreadAlertsCount(0);
+            return;
+        }
+        try {
+            const res = await apiService.getNotifications(email);
+            if (res.ok) {
+                setUnreadAlertsCount(res.data.unreadCount ?? 0);
+            }
+        } catch (err) {
+            console.error("Failed to sync unread alerts");
+        }
+    }, []);
+
     useEffect(() => {
-        if (currentUser) {
+        if (currentUser?.email) {
             const fetchWishlist = async () => {
                 try {
                     const res = await apiService.getWishlist(currentUser.email);
@@ -50,10 +68,12 @@ export default function App() {
                 }
             };
             fetchWishlist();
+            refreshUnreadAlerts(currentUser.email);
         } else {
             setWishlist([]);
+            setUnreadAlertsCount(0);
         }
-    }, [currentUser]);
+    }, [currentUser, refreshUnreadAlerts]);
 
     const hasSeenSplash = sessionStorage.getItem('ksm_splash_shown') === 'true';
     const [showSplash, setShowSplash] = useState(!hasSeenSplash);
@@ -93,6 +113,21 @@ export default function App() {
         checkAuth();
     }, []);
 
+    const handleLogout = async () => {
+        const userEmail = currentUser?.email;
+        if (userEmail) {
+            try {
+                await apiService.logout(userEmail);
+            } catch (err) {
+                console.error("Logout log error:", err);
+            }
+        }
+        localStorage.removeItem('ksm_token');
+        setCurrentUser(null);
+        setUnreadAlertsCount(0);
+        navigate('/');
+    };
+
     const handleAddToCart = (product, count = 1) => {
         if (!currentUser) {
             alert("Please log in or register to add items to your cart.");
@@ -110,7 +145,6 @@ export default function App() {
             return [...prevCart, { ...product, quantity: count }];
         });
 
-        // Only auto-open cart sidebar on desktop; mobile uses the floating cart bar
         if (window.innerWidth > 768) {
             setIsCartOpen(true);
         }
@@ -150,7 +184,6 @@ export default function App() {
 
     if (showSplash) return <SplashScreen />;
 
-    // FIX: GLOBAL SKELETON LOADER
     if (isAuthLoading) {
         return (
             <div style={{ padding: '32px', maxWidth: '1240px', margin: '0 auto', width: '100%', boxSizing: 'border-box' }}>
@@ -171,7 +204,10 @@ export default function App() {
     const cartTotal = cart.reduce((sum, item) => sum + item.price * item.quantity, 0);
 
     return (
-        <div className={`app-root-shell ${location.pathname === "/checkout" ? "is-checkout-route" : ""}`}>
+        <div
+            className={`app-root-shell ${location.pathname === "/checkout" ? "is-checkout-route" : ""
+                } ${location.pathname === "/auth" ? "is-auth-route" : ""}`}
+        >
             <ScrollToTop />
 
             <Navbar
@@ -187,6 +223,9 @@ export default function App() {
                 onOpenProfile={() => navigate('/profile')}
                 onOpenWishlist={() => navigate('/wishlist')}
                 onOpenOrders={() => navigate('/orders')}
+                onOpenNotifications={() => setIsNotificationsOpen(true)}
+                isNotificationsOpen={isNotificationsOpen}
+                unreadAlertsCount={unreadAlertsCount}
                 onGoHome={() => navigate('/')}
             />
 
@@ -237,6 +276,7 @@ export default function App() {
                                 onOrderPlaced={(orderPayload) => {
                                     setCart([]);
                                     setActiveReceiptOrder(orderPayload);
+                                    refreshUnreadAlerts(currentUser.email);
                                     navigate('/orders');
                                 }}
                                 onPromptLogin={() => navigate('/auth')}
@@ -249,7 +289,7 @@ export default function App() {
                             <ProfilePage
                                 user={currentUser}
                                 onUpdateUser={setCurrentUser}
-                                onLogout={() => { localStorage.removeItem('ksm_token'); setCurrentUser(null); navigate('/'); }}
+                                onLogout={handleLogout}
                                 onBackToStore={() => navigate('/')}
                                 onOpenOrders={() => navigate('/orders')}
                                 onAddToCart={handleAddToCart}
@@ -297,6 +337,15 @@ export default function App() {
                     setIsCartOpen(false);
                     navigate(currentUser ? '/checkout' : '/auth');
                 }}
+            />
+
+            <NotificationCenter
+                isOpen={isNotificationsOpen}
+                onClose={() => setIsNotificationsOpen(false)}
+                user={currentUser}
+                onOpenAuth={() => navigate('/auth')}
+                onTrackOrder={(orderId) => navigate(`/track/${orderId}`)}
+                onUnreadChange={setUnreadAlertsCount}
             />
 
             {activeReceiptOrder && (

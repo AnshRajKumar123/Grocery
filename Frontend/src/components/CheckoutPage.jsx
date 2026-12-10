@@ -65,7 +65,7 @@ export default function CheckoutPage({
     const [showMobileCouponPanel, setShowMobileCouponPanel] = useState(false);
     const [showMobileDeliveryPanel, setShowMobileDeliveryPanel] = useState(false);
 
-    // Order count for Udhar (> 10 orders required)
+    // Order count for Udhar (> 10 orders) & milestone coupons
     const [completedOrdersCount, setCompletedOrdersCount] = useState(
         Array.isArray(user?.orders) ? user.orders.length : 0
     );
@@ -86,7 +86,6 @@ export default function CheckoutPage({
         }
     }, [user]);
 
-    // Fetch user's order count to verify Udhar eligibility (> 10 orders)
     useEffect(() => {
         const fetchOrderHistoryCount = async () => {
             if (!user?.email) return;
@@ -100,7 +99,7 @@ export default function CheckoutPage({
                     setCompletedOrdersCount(validCount);
                 }
             } catch (err) {
-                console.error("Could not fetch order count for Udhar eligibility");
+                console.error("Could not fetch order count");
             }
         };
         fetchOrderHistoryCount();
@@ -119,7 +118,6 @@ export default function CheckoutPage({
     const deliveryFee = deliveryType === "Fast" ? 25 : 0;
     const grandTotal = Math.max(0, subtotal - appliedDiscount + deliveryFee);
 
-    // Informational GST breakdown (prices inclusive of GST)
     const estimatedGst = +(grandTotal - grandTotal / 1.05).toFixed(2);
     const halfGst = +(estimatedGst / 2).toFixed(2);
 
@@ -133,21 +131,57 @@ export default function CheckoutPage({
     const applyPromoCodeValue = (rawCode) => {
         const code = rawCode.trim().toUpperCase();
         if (!code) {
-            setFormError("Please enter a promo code.");
+            setFormError("Please enter a coupon code.");
             return;
         }
         setFormError("");
         setCouponCode(code);
-        if (code === "KISAN10") {
+
+        if (code === "WELCOME15") {
+            if (completedOrdersCount > 0) {
+                setAppliedDiscount(0);
+                setAppliedCouponName("");
+                setFormError("WELCOME15 is valid only on your first order.");
+                return;
+            }
+            setAppliedDiscount(Math.round(subtotal * 0.15));
+            setAppliedCouponName("WELCOME15 applied (-15%)");
+        } else if (code === "KISAN15") {
+            if (completedOrdersCount < 15) {
+                setAppliedDiscount(0);
+                setAppliedCouponName("");
+                setFormError(`Unlocks at 15 orders (${completedOrdersCount}/15 completed).`);
+                return;
+            }
+            setAppliedDiscount(Math.round(subtotal * 0.15));
+            setAppliedCouponName("KISAN15 applied (-15%)");
+        } else if (code === "SUPER25") {
+            if (completedOrdersCount < 25) {
+                setAppliedDiscount(0);
+                setAppliedCouponName("");
+                setFormError(`Unlocks at 25 orders (${completedOrdersCount}/25 completed).`);
+                return;
+            }
+            setAppliedDiscount(Math.round(subtotal * 0.25));
+            setAppliedCouponName("SUPER25 applied (-25%)");
+        } else if (code === "VIP50") {
+            if (completedOrdersCount < 50) {
+                setAppliedDiscount(0);
+                setAppliedCouponName("");
+                setFormError(`Unlocks at 50 orders (${completedOrdersCount}/50 completed).`);
+                return;
+            }
+            setAppliedDiscount(Math.round(subtotal * 0.3));
+            setAppliedCouponName("VIP50 applied (-30%)");
+        } else if (code === "KISAN10" || code === "COMEBACK10") {
             setAppliedDiscount(Math.round(subtotal * 0.1));
-            setAppliedCouponName("KISAN10 applied (-10%)");
+            setAppliedCouponName(`${code} applied (-10%)`);
         } else if (code === "SUPER20") {
             setAppliedDiscount(Math.round(subtotal * 0.2));
             setAppliedCouponName("SUPER20 applied (-20%)");
-        } else if (code === "COMEBACK10") {
-            setAppliedDiscount(Math.round(subtotal * 0.1));
-            setAppliedCouponName("COMEBACK10 (-10%)");
         } else {
+            setAppliedDiscount(0);
+            setAppliedCouponName("");
             setFormError("Invalid coupon code!");
         }
     };
@@ -316,13 +350,11 @@ export default function CheckoutPage({
         setIsProcessing(true);
 
         try {
-            // FLOW 1: CASH ON DELIVERY OR UDHAR (PAY LATER)
             if (paymentMethod === "Cash on Delivery" || paymentMethod === "Udhar") {
                 await finalizeOrderInDatabase();
                 return;
             }
 
-            // FLOW 2: RAZORPAY ONLINE PAYMENT
             const scriptLoaded = await loadRazorpayScript();
             if (!scriptLoaded) {
                 setFormError("Failed to load Razorpay SDK. Check your internet connection.");
@@ -404,7 +436,7 @@ export default function CheckoutPage({
     return (
         <div className="checkout-page-canvas">
             {/* ============================================================
-                DESKTOP VIEW (100% UNTOUCHED)
+                DESKTOP VIEW (100% UNTOUCHED EXCEPT CLEAN COUPON INPUT)
                ============================================================ */}
             <div className="desktop-checkout-view">
                 <button type="button" className="btn-back-catalog" onClick={onBackToCart} disabled={isProcessing}>
@@ -668,7 +700,7 @@ export default function CheckoutPage({
                                 <div className="coupon-input-group">
                                     <input
                                         type="text"
-                                        placeholder="Promo code (e.g. KISAN10)"
+                                        placeholder="Enter coupon code"
                                         className="form-input-control"
                                         value={couponCode}
                                         disabled={isProcessing}
@@ -863,7 +895,7 @@ export default function CheckoutPage({
                     )}
                 </div>
 
-                {/* 3. Compact Itemized Bill Card (Small 42x42 Thumbnails) */}
+                {/* 3. Compact Itemized Bill Card */}
                 <div className="mb-bill-card mb-items-card">
                     <div className="mb-compact-items-list">
                         {cartItems.map((item) => (
@@ -907,7 +939,6 @@ export default function CheckoutPage({
                         ))}
                     </div>
 
-                    {/* Bill Breakdown Footer inside Card */}
                     <div className="mb-bill-breakdown">
                         <div className="mb-breakdown-row">
                             <span>Items ({totalItemsQty})</span>
@@ -932,7 +963,7 @@ export default function CheckoutPage({
                     </div>
                 </div>
 
-                {/* 4. Action Buttons Below Product Details: Apply Coupons & Delivery Options */}
+                {/* 4. Action Buttons Below Product Details: Apply Coupon & Delivery Options */}
                 <div className="mb-quick-actions-strip">
                     <button
                         type="button"
@@ -961,31 +992,19 @@ export default function CheckoutPage({
                     </button>
                 </div>
 
-                {/* Expandable Coupon Drawer */}
+                {/* Expandable Coupon Drawer (No Pre-Written Codes) */}
                 {showMobileCouponPanel && (
                     <div className="mb-bill-card mb-expandable-box">
                         <div className="mb-coupon-input-row">
                             <input
                                 type="text"
-                                placeholder="Enter promo code"
+                                placeholder="Enter coupon code"
                                 value={couponCode}
                                 onChange={(e) => setCouponCode(e.target.value)}
                             />
                             <button type="button" onClick={handleApplyCoupon}>
                                 Apply
                             </button>
-                        </div>
-                        <div className="mb-coupon-chips">
-                            {["KISAN10", "SUPER20", "COMEBACK10"].map((code) => (
-                                <button
-                                    key={code}
-                                    type="button"
-                                    className={`mb-coupon-chip ${couponCode === code && appliedDiscount > 0 ? "active" : ""}`}
-                                    onClick={() => applyPromoCodeValue(code)}
-                                >
-                                    {code}
-                                </button>
-                            ))}
                         </div>
                     </div>
                 )}
@@ -1039,14 +1058,13 @@ export default function CheckoutPage({
                     </div>
                 )}
 
-                {/* 5. Fixed Bottom Payment Dock (Matches Screenshot 2) */}
+                {/* 5. Fixed Bottom Payment Dock */}
                 <div className="mb-bottom-payment-dock">
                     <div className="mb-dock-total-row">
                         <span className="mb-dock-label">To pay</span>
                         <strong className="mb-dock-amount">₹{grandTotal}</strong>
                     </div>
 
-                    {/* 3 Payment Method Tiles: Razorpay | Cash on Delivery | Udhar */}
                     <div className="mb-payment-tiles-grid">
                         <button
                             type="button"
@@ -1093,7 +1111,6 @@ export default function CheckoutPage({
                         </button>
                     </div>
 
-                    {/* Auto-shown 15-Day Udhar Terms Notice when Udhar is selected */}
                     {paymentMethod === "Udhar" && isUdharEligible && (
                         <div className="mb-udhar-terms-notice">
                             <AlertTriangle size={16} />
@@ -1106,7 +1123,6 @@ export default function CheckoutPage({
                         </div>
                     )}
 
-                    {/* Primary Dark Green CTA Button */}
                     <button
                         type="button"
                         className="mb-dock-submit-btn"
@@ -1131,7 +1147,6 @@ export default function CheckoutPage({
                         )}
                     </button>
 
-                    {/* Footer Quick Links Row */}
                     <div className="mb-dock-footer-links">
                         <button
                             type="button"

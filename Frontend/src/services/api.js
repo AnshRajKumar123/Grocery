@@ -8,10 +8,25 @@ const getAuthHeaders = () => {
     };
 };
 
+const fileToBase64 = (file) =>
+    new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result);
+        reader.onerror = reject;
+        reader.readAsDataURL(file);
+    });
+
 export const apiService = {
     login: async (email, password) => {
         const res = await fetch(`${BASE_URL}/auth/login`, {
             method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email, password })
+        });
+        return { ok: res.ok, status: res.status, data: await res.json() };
+    },
+
+    logout: async (email) => {
+        const res = await fetch(`${BASE_URL}/auth/logout`, {
+            method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email })
         });
         return { ok: res.ok, status: res.status, data: await res.json() };
     },
@@ -45,6 +60,47 @@ export const apiService = {
     deleteAccount: async (email) => {
         const res = await fetch(`${BASE_URL}/auth/account`, {
             method: 'DELETE', headers: getAuthHeaders(), body: JSON.stringify({ email })
+        });
+        return { ok: res.ok, status: res.status, data: await res.json() };
+    },
+
+    uploadImage: async (fileOrDataUrl, folder = 'kisan-supermall') => {
+        const imagePayload =
+            typeof fileOrDataUrl === 'string'
+                ? fileOrDataUrl
+                : await fileToBase64(fileOrDataUrl);
+
+        const res = await fetch(`${BASE_URL}/auth/upload-image`, {
+            method: 'POST',
+            headers: getAuthHeaders(),
+            body: JSON.stringify({ image: imagePayload, folder })
+        });
+        return { ok: res.ok, status: res.status, data: await res.json() };
+    },
+
+    // ==========================================
+    // NOTIFICATION CENTER METHODS
+    // ==========================================
+    getNotifications: async (email) => {
+        const res = await fetch(`${BASE_URL}/auth/notifications/${encodeURIComponent(email)}`, {
+            method: 'GET',
+            headers: getAuthHeaders()
+        });
+        return { ok: res.ok, status: res.status, data: await res.json() };
+    },
+
+    markAllNotificationsRead: async (email) => {
+        const res = await fetch(`${BASE_URL}/auth/notifications/${encodeURIComponent(email)}/read-all`, {
+            method: 'PUT',
+            headers: getAuthHeaders()
+        });
+        return { ok: res.ok, status: res.status, data: await res.json() };
+    },
+
+    clearActivityNotifications: async (email) => {
+        const res = await fetch(`${BASE_URL}/auth/notifications/${encodeURIComponent(email)}`, {
+            method: 'DELETE',
+            headers: getAuthHeaders()
         });
         return { ok: res.ok, status: res.status, data: await res.json() };
     },

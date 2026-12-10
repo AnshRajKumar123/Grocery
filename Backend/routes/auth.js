@@ -4,6 +4,7 @@ const router = express.Router();
 const User = require('../models/User');
 const Order = require('../models/Order');
 const Wishlist = require('../models/Wishlist');
+const Notification = require('../models/Notification');
 const bcrypt = require('bcryptjs');
 const nodemailer = require('nodemailer');
 const rateLimit = require('express-rate-limit');
@@ -15,10 +16,36 @@ const JWT_SECRET = process.env.JWT_SECRET || "KISAN_SUPERMALL_SECRET_KEY_1020";
 const FRONTEND_URL = (process.env.FRONTEND_URL || "http://localhost:5173").replace(/\/$/, "");
 const MAX_LOGIN_ATTEMPTS = 5;
 
-// Cloudinary-hosted Website Logo URL (works reliably in Vercel & production emails)
 const WEBSITE_LOGO_URL =
     process.env.CLOUDINARY_LOGO_URL ||
     "https://res.cloudinary.com/demo/image/upload/v1/WebsiteLogo.png";
+
+const MILESTONE_REWARDS = [
+    {
+        milestone: 15,
+        code: 'KISAN15',
+        discountPercent: 15,
+        label: '15% OFF · 15 Orders Milestone',
+        title: '15 Orders Milestone Unlocked!',
+        message: 'Amazing! You have completed 15 orders with Kisan SuperMall. Enjoy 15% OFF on your next order.'
+    },
+    {
+        milestone: 25,
+        code: 'SUPER25',
+        discountPercent: 25,
+        label: '25% OFF · 25 Orders Silver Reward',
+        title: '25 Orders Silver Reward Unlocked!',
+        message: 'You reached 25 orders! Use your exclusive Silver Member coupon code for 25% OFF.'
+    },
+    {
+        milestone: 50,
+        code: 'VIP50',
+        discountPercent: 30,
+        label: '30% OFF · 50 Orders Gold VIP Reward',
+        title: '50 Orders Gold VIP Reward!',
+        message: 'You are a Kisan SuperMall Gold VIP with 50 orders! Claim 30% OFF with your VIP coupon.'
+    }
+];
 
 // Rate Limiter for Login (5 attempts per 15 minutes per IP)
 const loginLimiter = rateLimit({
@@ -27,7 +54,7 @@ const loginLimiter = rateLimit({
     message: { message: "Too many login attempts. Please try again after 15 minutes." }
 });
 
-// Mail Transporter Setup (Gmail 2-Step App Password)
+// Mail Transporter Setup
 const transporter = nodemailer.createTransport({
     service: 'gmail',
     auth: {
@@ -45,16 +72,117 @@ const razorpay = new Razorpay({
 const generateOTP = () => Math.floor(100000 + Math.random() * 900000).toString();
 
 // ==========================================
-// Helper: Schedule 5-Minute Arrival Reminder (Local / Always-On Servers)
+// Helper: Sync Arrived Orders, Udhar Unlock & Milestone Coupons
+// ==========================================
+const syncUserNotifications = async (userEmail) => {
+    if (!userEmail) return;
+    try {
+        const now = new Date();
+        const validOrders = await Order.find({
+            userEmail,
+            status: { $ne: 'Cancelled' }
+        }).sort({ createdAt: 1 });
+
+        // 1. Check if any active orders have arrived based on delivery duration
+        for (const order of validOrders) {
+            const createdAt = new Date(order.createdAt);
+            const elapsedMins = (now - createdAt) / 60000;
+            let hasArrived = order.status === 'Delivered' || order.status === 'Completed';
+            let arrivedAt = now;
+
+            if (!hasArrived) {
+                if (order.deliveryType === 'Schedule' && order.scheduledDate && order.scheduledTime) {
+                    const target = new Date(`${order.scheduledDate}T${order.scheduledTime}`);
+                    if (!isNaN(target.getTime()) && now >= target) {
+                        hasArrived = true;
+                        arrivedAt = target;
+                    }
+                } else {
+                    const totalDuration = order.deliveryType === 'Fast' ? 25 : 35;
+                    if (elapsedMins >= totalDuration) {
+                        hasArrived = true;
+                        arrivedAt = new Date(createdAt.getTime() + totalDuration * 60000);
+                    }
+                }
+            }
+
+            if (hasArrived) {
+                const existingArrived = await Notification.findOne({
+                    userEmail,
+                    type: 'order_arrived',
+                    orderId: String(order.orderId)
+                });
+
+                if (!existingArrived) {
+                    await Notification.create({
+                        userEmail,
+                        type: 'order_arrived',
+                        title: 'Order Arrived!',
+                        message: `Order #${order.orderId} has arrived at your doorstep. Thank you for shopping with us!`,
+                        orderId: String(order.orderId),
+                        createdAt: arrivedAt
+                    });
+                }
+            }
+        }
+
+        const totalValidOrders = validOrders.length;
+
+        // 2. Check Udhar unlock (> 10 orders)
+        if (totalValidOrders > 10) {
+            const existingUdhar = await Notification.findOne({
+                userEmail,
+                type: 'udhar_unlocked'
+            });
+            if (!existingUdhar) {
+                await Notification.create({
+                    userEmail,
+                    type: 'udhar_unlocked',
+                    title: 'Udhar (Pay Later) Unlocked!',
+                    message: 'Congratulations! You have completed more than 10 orders. You can now use 15-day Udhar credit at checkout.'
+                });
+            }
+        }
+
+        // 3. Check 15, 25, and 50 order milestones
+        for (const reward of MILESTONE_REWARDS) {
+            if (totalValidOrders >= reward.milestone) {
+                const existingMilestone = await Notification.findOne({
+                    userEmail,
+                    type: 'milestone_coupon',
+                    'coupon.milestone': reward.milestone
+                });
+                if (!existingMilestone) {
+                    await Notification.create({
+                        userEmail,
+                        type: 'milestone_coupon',
+                        title: reward.title,
+                        message: reward.message,
+                        coupon: {
+                            code: reward.code,
+                            discountPercent: reward.discountPercent,
+                            label: reward.label,
+                            milestone: reward.milestone
+                        }
+                    });
+                }
+            }
+        }
+    } catch (err) {
+        console.error('Notification sync error:', err);
+    }
+};
+
+// ==========================================
+// Helper: Schedule 5-Minute Arrival Reminder
 // ==========================================
 const scheduleFiveMinReminder = ({ userEmail, orderId, deliveryType, scheduledDate, scheduledTime, trackUrl }) => {
-    // Vercel serverless functions freeze after responding, so skip long timers on Vercel
     if (process.env.VERCEL) return;
 
-    let delayMs = 30 * 60 * 1000; // Standard (35 mins total -> alert at 30 mins)
+    let delayMs = 30 * 60 * 1000;
 
     if (deliveryType === 'Fast') {
-        delayMs = 20 * 60 * 1000; // Fast (25 mins total -> alert at 20 mins)
+        delayMs = 20 * 60 * 1000;
     } else if (deliveryType === 'Schedule' && scheduledDate && scheduledTime) {
         const targetTime = new Date(`${scheduledDate}T${scheduledTime}`).getTime();
         if (!isNaN(targetTime)) {
@@ -108,7 +236,7 @@ const scheduleFiveMinReminder = ({ userEmail, orderId, deliveryType, scheduledDa
 };
 
 // ==========================================
-// Cloudinary Image Upload Route (For Deployment)
+// Cloudinary Image Upload Route
 // ==========================================
 router.post('/upload-image', async (req, res) => {
     try {
@@ -159,7 +287,7 @@ router.post('/upload-image', async (req, res) => {
 });
 
 // ==========================================
-// OTP Verification Route
+// OTP Verification & Registration Routes
 // ==========================================
 router.post('/send-register-otp', async (req, res) => {
     try {
@@ -205,8 +333,25 @@ router.post('/register', async (req, res) => {
         const hashedPassword = await bcrypt.hash(password, salt);
         const user = new User({ name, email, phone, password: hashedPassword });
         await user.save();
+
+        // Issue First-Order Welcome Coupon Card in Notification Center
+        await Notification.create({
+            userEmail: email,
+            type: 'welcome_coupon',
+            title: 'First Order Gift: 15% OFF!',
+            message: `Welcome ${name}! Copy your first-order coupon code below and apply it at checkout.`,
+            coupon: {
+                code: 'WELCOME15',
+                discountPercent: 15,
+                label: '15% OFF · First Order Reward',
+                milestone: 1
+            }
+        });
+
         res.status(201).json({ message: 'Registration successful' });
-    } catch (err) { res.status(500).json({ message: 'Server error' }); }
+    } catch (err) {
+        res.status(500).json({ message: 'Server error' });
+    }
 });
 
 router.post('/login', loginLimiter, async (req, res) => {
@@ -222,7 +367,6 @@ router.post('/login', loginLimiter, async (req, res) => {
             });
         }
 
-        // If a previous lock expired, reset attempts cleanly
         if (user.lockUntil && user.lockUntil <= Date.now()) {
             user.loginAttempts = 0;
             user.lockUntil = undefined;
@@ -258,9 +402,38 @@ router.post('/login', loginLimiter, async (req, res) => {
         user.lockUntil = undefined;
         await user.save();
 
+        // Log Sign-In Activity in Notification Center
+        await Notification.create({
+            userEmail: user.email,
+            type: 'login',
+            title: 'Signed In Successfully',
+            message: `Welcome back, ${user.name || 'Member'}! You logged in to your account.`
+        });
+
+        await syncUserNotifications(user.email);
+
         const token = jwt.sign({ email: user.email }, JWT_SECRET, { expiresIn: '7d' });
         res.json({ message: 'Login successful', token, user });
-    } catch (err) { res.status(500).json({ message: 'Server error' }); }
+    } catch (err) {
+        res.status(500).json({ message: 'Server error' });
+    }
+});
+
+router.post('/logout', async (req, res) => {
+    try {
+        const { email } = req.body;
+        if (email) {
+            await Notification.create({
+                userEmail: email,
+                type: 'logout',
+                title: 'Logged Out Securely',
+                message: 'You signed out of your Kisan SuperMall account.'
+            });
+        }
+        res.status(200).json({ message: 'Logout recorded' });
+    } catch (err) {
+        res.status(500).json({ message: 'Server error logging out' });
+    }
 });
 
 router.get('/me', async (req, res) => {
@@ -272,7 +445,9 @@ router.get('/me', async (req, res) => {
         const user = await User.findOne({ email: decoded.email }).select('-password');
         if (!user) return res.status(404).json({ message: 'User not found' });
         res.json({ user });
-    } catch (err) { res.status(401).json({ message: 'Invalid token' }); }
+    } catch (err) {
+        res.status(401).json({ message: 'Invalid token' });
+    }
 });
 
 router.put('/profile', async (req, res) => {
@@ -288,7 +463,9 @@ router.put('/profile', async (req, res) => {
         user.addresses = addresses || user.addresses;
         await user.save();
         res.status(200).json({ message: 'Profile updated', user });
-    } catch (err) { res.status(500).json({ message: 'Server error' }); }
+    } catch (err) {
+        res.status(500).json({ message: 'Server error' });
+    }
 });
 
 router.delete('/account', async (req, res) => {
@@ -297,8 +474,56 @@ router.delete('/account', async (req, res) => {
         await User.findOneAndDelete({ email });
         await Order.deleteMany({ userEmail: email });
         await Wishlist.deleteOne({ userEmail: email });
+        await Notification.deleteMany({ userEmail: email });
         res.status(200).json({ message: 'Account deleted' });
-    } catch (err) { res.status(500).json({ message: 'Server error' }); }
+    } catch (err) {
+        res.status(500).json({ message: 'Server error' });
+    }
+});
+
+// ==========================================
+// Notification Center Routes
+// ==========================================
+router.get('/notifications/:email', async (req, res) => {
+    try {
+        const { email } = req.params;
+        await syncUserNotifications(email);
+
+        const notifications = await Notification.find({ userEmail: email })
+            .sort({ createdAt: -1 })
+            .limit(60);
+
+        const unreadCount = notifications.filter((n) => !n.isRead).length;
+        res.status(200).json({ notifications, unreadCount });
+    } catch (err) {
+        console.error('Fetch Notifications Error:', err);
+        res.status(500).json({ message: 'Server error fetching notifications' });
+    }
+});
+
+router.put('/notifications/:email/read-all', async (req, res) => {
+    try {
+        await Notification.updateMany(
+            { userEmail: req.params.email, isRead: false },
+            { $set: { isRead: true } }
+        );
+        res.status(200).json({ message: 'All notifications marked as read' });
+    } catch (err) {
+        res.status(500).json({ message: 'Server error marking notifications read' });
+    }
+});
+
+router.delete('/notifications/:email', async (req, res) => {
+    try {
+        // Keep reward coupon cards intact while clearing activity logs
+        await Notification.deleteMany({
+            userEmail: req.params.email,
+            type: { $nin: ['welcome_coupon', 'milestone_coupon'] }
+        });
+        res.status(200).json({ message: 'Activity notifications cleared' });
+    } catch (err) {
+        res.status(500).json({ message: 'Server error clearing notifications' });
+    }
 });
 
 // ==========================================
@@ -352,7 +577,7 @@ router.post('/razorpay/verify-payment', async (req, res) => {
 });
 
 // ==========================================
-// Orders Route (Awaited Invoice Email for Vercel)
+// Orders Route
 // ==========================================
 router.post('/orders', async (req, res) => {
     try {
@@ -400,6 +625,18 @@ router.post('/orders', async (req, res) => {
             codConfirmed
         });
         await newOrder.save();
+
+        // Log Order Placed Notification with Order ID
+        await Notification.create({
+            userEmail,
+            type: 'order_placed',
+            title: 'Order Placed Successfully',
+            message: `Order #${orderId} for ₹${total} (${items.length} ${items.length === 1 ? 'item' : 'items'}) has been confirmed.`,
+            orderId: String(orderId)
+        });
+
+        // Check & trigger Udhar unlock (>10 orders) + 15/25/50 order milestone coupon cards
+        await syncUserNotifications(userEmail);
 
         const trackUrl = `${FRONTEND_URL}/track/${orderId}`;
 
@@ -497,7 +734,9 @@ router.get('/orders/:email', async (req, res) => {
     try {
         const orders = await Order.find({ userEmail: req.params.email }).sort({ createdAt: -1 });
         res.json({ orders });
-    } catch (err) { res.status(500).json({ message: 'Server error fetching orders' }); }
+    } catch (err) {
+        res.status(500).json({ message: 'Server error fetching orders' });
+    }
 });
 
 router.put('/orders/:orderId/cancel', async (req, res) => {
@@ -511,7 +750,9 @@ router.put('/orders/:orderId/cancel', async (req, res) => {
         );
         if (!order) return res.status(404).json({ message: 'Order not found' });
         res.status(200).json({ message: 'Order cancelled successfully', order });
-    } catch (err) { res.status(500).json({ message: 'Server error cancelling order' }); }
+    } catch (err) {
+        res.status(500).json({ message: 'Server error cancelling order' });
+    }
 });
 
 router.get('/orders/track/:orderId', async (req, res) => {
@@ -519,7 +760,9 @@ router.get('/orders/track/:orderId', async (req, res) => {
         const order = await Order.findOne({ orderId: String(req.params.orderId) });
         if (!order) return res.status(404).json({ message: 'Order not found' });
         res.json({ order });
-    } catch (err) { res.status(500).json({ message: 'Server error tracking order' }); }
+    } catch (err) {
+        res.status(500).json({ message: 'Server error tracking order' });
+    }
 });
 
 router.put('/orders/:orderId/confirm-cod', async (req, res) => {
@@ -531,7 +774,9 @@ router.put('/orders/:orderId/confirm-cod', async (req, res) => {
         );
         if (!order) return res.status(404).json({ message: 'Order not found' });
         res.status(200).json({ message: 'COD Confirmed', order });
-    } catch (err) { res.status(500).json({ message: 'Server error confirming COD' }); }
+    } catch (err) {
+        res.status(500).json({ message: 'Server error confirming COD' });
+    }
 });
 
 // ==========================================
@@ -541,7 +786,9 @@ router.get('/wishlist/:email', async (req, res) => {
     try {
         const wishlist = await Wishlist.findOne({ userEmail: req.params.email });
         res.json({ wishlist: wishlist ? wishlist.items : [] });
-    } catch (err) { res.status(500).json({ message: 'Server error fetching wishlist' }); }
+    } catch (err) {
+        res.status(500).json({ message: 'Server error fetching wishlist' });
+    }
 });
 
 router.post('/wishlist', async (req, res) => {
@@ -558,7 +805,9 @@ router.post('/wishlist', async (req, res) => {
 
         await wishlist.save();
         res.status(200).json({ message: 'Wishlist synced successfully', wishlist: wishlist.items });
-    } catch (err) { res.status(500).json({ message: 'Server error syncing wishlist' }); }
+    } catch (err) {
+        res.status(500).json({ message: 'Server error syncing wishlist' });
+    }
 });
 
 module.exports = router;

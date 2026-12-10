@@ -1,0 +1,430 @@
+/* ============================================================
+   NOTIFICATION CENTER & COUPON REWARDS DRAWER
+   ============================================================ */
+
+.notif-backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(15, 23, 42, 0.6);
+    backdrop-filter: blur(4px);
+    -webkit-backdrop-filter: blur(4px);
+    z-index: 2100;
+    display: flex;
+    justify-content: flex-end;
+    animation: notifFadeIn 0.2s ease-out;
+}
+
+@keyframes notifFadeIn {
+    from {
+        opacity: 0;
+    }
+    to {
+        opacity: 1;
+    }
+}
+
+.notif-drawer-panel {
+    width: 100%;
+    max-width: 440px;
+    height: 100%;
+    background: #f8fafc;
+    display: flex;
+    flex-direction: column;
+    box-shadow: -10px 0 36px rgba(15, 23, 42, 0.2);
+    animation: notifSlideLeft 0.26s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@keyframes notifSlideLeft {
+    from {
+        transform: translateX(100%);
+    }
+    to {
+        transform: translateX(0);
+    }
+}
+
+/* Header */
+.notif-header {
+    padding: 18px 20px;
+    background: #ffffff;
+    border-bottom: 1px solid #e2e8f0;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+}
+
+.notif-header-title {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.notif-header-icon {
+    width: 40px;
+    height: 40px;
+    border-radius: 12px;
+    background: #ecfdf5;
+    color: #065f46;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+}
+
+.notif-header-title h3 {
+    font-size: 17px;
+    font-weight: 800;
+    color: #0f172a;
+    margin: 0;
+}
+
+.notif-header-title span {
+    font-size: 12px;
+    color: #64748b;
+    font-weight: 600;
+}
+
+.notif-close-btn {
+    width: 36px;
+    height: 36px;
+    border-radius: 10px;
+    background: #f1f5f9;
+    color: #475569;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    border: none;
+}
+
+.notif-close-btn:hover {
+    background: #e2e8f0;
+    color: #0f172a;
+}
+
+/* Toolbar & Filter Tabs */
+.notif-toolbar {
+    padding: 12px 16px;
+    background: #ffffff;
+    border-bottom: 1px solid #e2e8f0;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.notif-filter-pills {
+    display: flex;
+    gap: 6px;
+}
+
+.notif-pill-tab {
+    flex: 1;
+    padding: 8px 10px;
+    border-radius: 999px;
+    background: #f1f5f9;
+    color: #475569;
+    font-size: 12px;
+    font-weight: 700;
+    border: none;
+    cursor: pointer;
+    transition: all 0.15s ease;
+}
+
+.notif-pill-tab.active {
+    background: #065f46;
+    color: #ffffff;
+}
+
+.notif-toolbar-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 10px;
+}
+
+.notif-mini-action {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    background: transparent;
+    border: none;
+    font-size: 11.5px;
+    font-weight: 700;
+    color: #065f46;
+    cursor: pointer;
+    padding: 2px 6px;
+}
+
+.notif-mini-action.danger {
+    color: #dc2626;
+}
+
+/* Notification Feed */
+.notif-feed-list {
+    flex: 1;
+    overflow-y: auto;
+    padding: 14px 16px 28px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.notif-card {
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 16px;
+    padding: 14px;
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    box-shadow: 0 2px 8px rgba(15, 23, 42, 0.03);
+    transition: transform 0.15s ease;
+}
+
+.notif-card.unread {
+    border-left: 4px solid #16a34a;
+    background: #fcfffd;
+}
+
+.notif-type-badge {
+    width: 38px;
+    height: 38px;
+    border-radius: 12px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+}
+
+.notif-type-badge.welcome_coupon,
+.notif-type-badge.milestone_coupon {
+    background: #fef3c7;
+    color: #d97706;
+}
+
+.notif-type-badge.order_placed {
+    background: #dbeafe;
+    color: #1d4ed8;
+}
+
+.notif-type-badge.order_arrived {
+    background: #dcfce7;
+    color: #15803d;
+}
+
+.notif-type-badge.udhar_unlocked {
+    background: #f3e8ff;
+    color: #7e22ce;
+}
+
+.notif-type-badge.login {
+    background: #ecfdf5;
+    color: #065f46;
+}
+
+.notif-type-badge.logout {
+    background: #fee2e2;
+    color: #b91c1c;
+}
+
+.notif-card-body {
+    flex: 1;
+    min-width: 0;
+}
+
+.notif-card-top {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 4px;
+}
+
+.notif-card-top h5 {
+    font-size: 13.5px;
+    font-weight: 800;
+    color: #0f172a;
+    margin: 0;
+    line-height: 1.3;
+}
+
+.notif-time {
+    font-size: 10.5px;
+    font-weight: 600;
+    color: #94a3b8;
+    white-space: nowrap;
+    flex-shrink: 0;
+}
+
+.notif-card-body p {
+    font-size: 12.5px;
+    color: #475569;
+    margin: 0;
+    line-height: 1.45;
+}
+
+/* Coupon Ticket Card */
+.notif-coupon-ticket {
+    margin-top: 10px;
+    padding: 10px 12px;
+    border-radius: 12px;
+    background: linear-gradient(135deg, #ecfdf5 0%, #f0fdf4 100%);
+    border: 1.5px dashed #16a34a;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+}
+
+.notif-coupon-left {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.notif-coupon-off {
+    font-size: 10px;
+    font-weight: 800;
+    text-transform: uppercase;
+    color: #15803d;
+    letter-spacing: 0.4px;
+}
+
+.notif-coupon-code {
+    font-size: 16px;
+    font-weight: 900;
+    color: #064e2e;
+    letter-spacing: 1px;
+}
+
+.notif-coupon-left small {
+    font-size: 11px;
+    color: #475569;
+    font-weight: 600;
+}
+
+.notif-copy-coupon-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 8px 12px;
+    border-radius: 10px;
+    background: #065f46;
+    color: #ffffff;
+    font-size: 12px;
+    font-weight: 800;
+    border: none;
+    cursor: pointer;
+    white-space: nowrap;
+    flex-shrink: 0;
+    transition: background 0.15s ease;
+}
+
+.notif-copy-coupon-btn.copied {
+    background: #16a34a;
+}
+
+/* Order ID Footer Row */
+.notif-order-footer {
+    margin-top: 10px;
+    padding-top: 8px;
+    border-top: 1px solid #f1f5f9;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+.notif-order-id-chip {
+    font-size: 11px;
+    font-weight: 800;
+    color: #334155;
+    background: #f1f5f9;
+    padding: 3px 8px;
+    border-radius: 6px;
+}
+
+.notif-track-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    background: transparent;
+    border: none;
+    color: #065f46;
+    font-size: 12px;
+    font-weight: 800;
+    cursor: pointer;
+}
+
+/* Empty State */
+.notif-empty-state {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    padding: 40px 24px;
+}
+
+.notif-empty-circle {
+    width: 64px;
+    height: 64px;
+    border-radius: 50%;
+    background: #ecfdf5;
+    color: #065f46;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin-bottom: 14px;
+}
+
+.notif-empty-state h4 {
+    font-size: 17px;
+    font-weight: 800;
+    color: #0f172a;
+    margin: 0 0 6px;
+}
+
+.notif-empty-state p {
+    font-size: 13px;
+    color: #64748b;
+    max-width: 270px;
+    margin: 0 0 18px;
+    line-height: 1.5;
+}
+
+.notif-signin-cta {
+    padding: 11px 22px;
+    border-radius: 12px;
+    background: #065f46;
+    color: #ffffff;
+    font-size: 13.5px;
+    font-weight: 800;
+    border: none;
+    cursor: pointer;
+}
+
+/* Mobile Bottom Sheet Presentation */
+@media (max-width: 768px) {
+    .notif-backdrop {
+        align-items: flex-end;
+    }
+
+    .notif-drawer-panel {
+        max-width: 100%;
+        height: 86vh;
+        border-top-left-radius: 24px;
+        border-top-right-radius: 24px;
+        animation: notifSlideUp 0.28s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    @keyframes notifSlideUp {
+        from {
+            transform: translateY(100%);
+        }
+        to {
+            transform: translateY(0);
+        }
+    }
+}

@@ -11,34 +11,68 @@ import {
     ShieldCheck,
     CheckCircle2,
     Clock,
-    Loader2
+    Loader2,
+    Eye,
+    EyeOff,
+    Check,
+    AlertCircle,
+    ShoppingBag
 } from "lucide-react";
 
 export default function AuthPage({ onLoginSuccess, onBackToStore }) {
     const [authMode, setAuthMode] = useState("signin");
     const [signUpStep, setSignUpStep] = useState(1);
 
+    // Sign In states
     const [signInEmail, setSignInEmail] = useState("");
     const [signInPassword, setSignInPassword] = useState("");
+    const [showSignInPassword, setShowSignInPassword] = useState(false);
     const [loginNotice, setLoginNotice] = useState("");
 
-    const [otp, setOtp] = useState("");
-    const [generatedOtp, setGeneratedOtp] = useState("");
-
-    // Lockout & Loading States
-    const [lockoutTimer, setLockoutTimer] = useState(0);
-    const [isSubmitting, setIsSubmitting] = useState(false);
-
+    // Sign Up states
     const [regName, setRegName] = useState("");
     const [regEmail, setRegEmail] = useState("");
     const [regPhone, setRegPhone] = useState("");
     const [regPassword, setRegPassword] = useState("");
+    const [showRegPassword, setShowRegPassword] = useState(false);
+    const [signUpNotice, setSignUpNotice] = useState("");
+    const [successBanner, setSuccessBanner] = useState("");
 
-    // Refresh login attempt/lockout state whenever opening or switching to Sign In
+    // OTP states
+    const [otp, setOtp] = useState("");
+    const [generatedOtp, setGeneratedOtp] = useState("");
+
+    // Lockout & Loading states
+    const [lockoutTimer, setLockoutTimer] = useState(0);
+    const [isSubmitting, setIsSubmitting] = useState(false);
+
+    // Real-time inline password rules (validates as user types)
+    const passwordRules = [
+        {
+            id: "length",
+            label: "8+ characters",
+            met: regPassword.length >= 8
+        },
+        {
+            id: "number",
+            label: "A number",
+            met: /\d/.test(regPassword)
+        },
+        {
+            id: "symbol",
+            label: "A symbol",
+            met: /[^A-Za-z0-9]/.test(regPassword)
+        }
+    ];
+
+    const isRegPasswordValid = passwordRules.every((rule) => rule.met);
+
     useEffect(() => {
         if (authMode === "signin") {
             setLockoutTimer(0);
             setLoginNotice("");
+        } else {
+            setSignUpNotice("");
         }
     }, [authMode]);
 
@@ -76,6 +110,7 @@ export default function AuthPage({ onLoginSuccess, onBackToStore }) {
 
         setIsSubmitting(true);
         setLoginNotice("");
+        setSuccessBanner("");
         try {
             const response = await apiService.login(signInEmail, signInPassword);
 
@@ -103,14 +138,20 @@ export default function AuthPage({ onLoginSuccess, onBackToStore }) {
     const handleSignUpInitiate = async (e) => {
         e.preventDefault();
         if (isSubmitting) return;
+        setSignUpNotice("");
 
-        if (!regName || !regEmail || !regPhone || !regPassword) {
-            alert("Please fill in all registration fields.");
+        if (!regName.trim() || !regEmail.trim() || !regPhone || !regPassword) {
+            setSignUpNotice("Please fill in all registration fields.");
             return;
         }
 
         if (!/^\d{10}$/.test(regPhone)) {
-            alert("Mobile number must be exactly 10 digits.");
+            setSignUpNotice("Mobile number must be exactly 10 digits.");
+            return;
+        }
+
+        if (!isRegPasswordValid) {
+            setSignUpNotice("Please complete all password requirements below.");
             return;
         }
 
@@ -121,10 +162,10 @@ export default function AuthPage({ onLoginSuccess, onBackToStore }) {
                 setGeneratedOtp(response.data.otp);
                 setSignUpStep(2);
             } else {
-                alert(response.data.message || "Failed to send OTP");
+                setSignUpNotice(response.data.message || "Failed to send OTP");
             }
         } catch (error) {
-            alert("An error occurred. Please check server.");
+            setSignUpNotice("An error occurred. Please check server.");
         } finally {
             setIsSubmitting(false);
         }
@@ -133,14 +174,15 @@ export default function AuthPage({ onLoginSuccess, onBackToStore }) {
     const handleVerifyRegisterOtpAndCreate = async (e) => {
         e.preventDefault();
         if (isSubmitting) return;
+        setSignUpNotice("");
 
         if (!/^\d{10}$/.test(regPhone)) {
-            alert("Mobile number must be exactly 10 digits.");
+            setSignUpNotice("Mobile number must be exactly 10 digits.");
             return;
         }
 
         if (otp !== generatedOtp.toString()) {
-            alert("Invalid OTP Code. Please check your email.");
+            setSignUpNotice("Invalid OTP Code. Please check your email.");
             return;
         }
 
@@ -153,16 +195,18 @@ export default function AuthPage({ onLoginSuccess, onBackToStore }) {
                 password: regPassword
             });
             if (response.ok) {
-                alert("Account created successfully! Please log in.");
                 setOtp("");
                 setRegPhone("");
+                setRegPassword("");
+                setSignInEmail(regEmail);
                 setAuthMode("signin");
                 setSignUpStep(1);
+                setSuccessBanner("Account created successfully! Sign in to continue.");
             } else {
-                alert(response.data.message || "Registration failed");
+                setSignUpNotice(response.data.message || "Registration failed");
             }
         } catch (error) {
-            alert("An error occurred during registration.");
+            setSignUpNotice("An error occurred during registration.");
         } finally {
             setIsSubmitting(false);
         }
@@ -172,25 +216,38 @@ export default function AuthPage({ onLoginSuccess, onBackToStore }) {
 
     return (
         <div className="auth-page-canvas">
-            <div className="auth-card-container">
+            {/* Minimal Top Bar with Only Back Button */}
+            <div className="auth-minimal-topbar">
                 <button
                     type="button"
-                    className="btn-back-catalog"
+                    className="auth-back-pill-btn"
                     onClick={onBackToStore}
                     disabled={isSubmitting}
-                    style={{ marginBottom: 18 }}
                 >
-                    <ArrowLeft size={15} /> Back to Store
+                    <ArrowLeft size={16} />
+                    <span>Back to Store</span>
                 </button>
+            </div>
+
+            <div className="auth-card-container">
+                <div className="auth-brand-emblem">
+                    <ShoppingBag size={24} />
+                </div>
 
                 <div className="auth-header-block">
-                    <h2>Kisan & Parivaar SuperMall</h2>
+                    <h2>
+                        {authMode === "signin"
+                            ? "Welcome back"
+                            : signUpStep === 1
+                            ? "Create your account"
+                            : "Verify your email"}
+                    </h2>
                     <p>
                         {authMode === "signin"
-                            ? "Sign in to access your saved addresses & orders"
+                            ? "Sign in to Kisan SuperMall for fast checkout & live order tracking"
                             : signUpStep === 1
-                                ? "Create an account for quick checkout & order tracking"
-                                : "Verify Email Address"}
+                            ? "Join Kisan & Parivaar SuperMall for wholesale & retail doorstep delivery"
+                            : `Enter the 6-digit verification code sent to ${regEmail}`}
                     </p>
                 </div>
 
@@ -203,6 +260,7 @@ export default function AuthPage({ onLoginSuccess, onBackToStore }) {
                             onClick={() => {
                                 setAuthMode("signin");
                                 setOtp("");
+                                setSuccessBanner("");
                             }}
                         >
                             Sign In
@@ -215,10 +273,18 @@ export default function AuthPage({ onLoginSuccess, onBackToStore }) {
                                 setAuthMode("signup");
                                 setSignUpStep(1);
                                 setOtp("");
+                                setSuccessBanner("");
                             }}
                         >
                             Sign Up
                         </button>
+                    </div>
+                )}
+
+                {successBanner && (
+                    <div className="auth-banner success">
+                        <CheckCircle2 size={16} />
+                        <span>{successBanner}</span>
                     </div>
                 )}
 
@@ -228,18 +294,9 @@ export default function AuthPage({ onLoginSuccess, onBackToStore }) {
                 {authMode === "signin" ? (
                     <form onSubmit={handleSignIn} className="auth-form-cluster">
                         {loginNotice && (
-                            <div
-                                style={{
-                                    background: "#fef2f2",
-                                    color: "#b91c1c",
-                                    border: "1px solid #fecaca",
-                                    borderRadius: 10,
-                                    padding: "10px 12px",
-                                    fontSize: 12.5,
-                                    fontWeight: 700
-                                }}
-                            >
-                                {loginNotice}
+                            <div className="auth-banner error">
+                                <AlertCircle size={16} />
+                                <span>{loginNotice}</span>
                             </div>
                         )}
 
@@ -261,17 +318,26 @@ export default function AuthPage({ onLoginSuccess, onBackToStore }) {
 
                         <div className="input-field-group">
                             <label>Password</label>
-                            <div className="input-wrapper">
+                            <div className="input-wrapper has-toggle">
                                 <Lock size={16} className="field-icon" />
                                 <input
-                                    type="password"
-                                    placeholder="Enter password"
+                                    type={showSignInPassword ? "text" : "password"}
+                                    placeholder="Enter your password"
                                     value={signInPassword}
                                     onChange={(e) => setSignInPassword(e.target.value)}
                                     autoComplete="current-password"
                                     disabled={isSubmitting}
                                     required
                                 />
+                                <button
+                                    type="button"
+                                    className="password-eye-btn"
+                                    onClick={() => setShowSignInPassword((prev) => !prev)}
+                                    aria-label={showSignInPassword ? "Hide password" : "Show password"}
+                                    tabIndex={-1}
+                                >
+                                    {showSignInPassword ? <EyeOff size={17} /> : <Eye size={17} />}
+                                </button>
                             </div>
                         </div>
 
@@ -286,7 +352,7 @@ export default function AuthPage({ onLoginSuccess, onBackToStore }) {
                                 </>
                             ) : isSubmitting ? (
                                 <>
-                                    <Loader2 size={16} className="spin-icon" /> Logging in...
+                                    <Loader2 size={16} className="spin-icon" /> Signing in...
                                 </>
                             ) : (
                                 <>
@@ -298,15 +364,22 @@ export default function AuthPage({ onLoginSuccess, onBackToStore }) {
                         <div className="auth-toggle-note">
                             Don't have an account yet?{" "}
                             <span onClick={() => !isSubmitting && setAuthMode("signup")}>
-                                Register here
+                                Create account
                             </span>
                         </div>
                     </form>
                 ) : signUpStep === 1 ? (
                     /* ========================================== */
-                    /* SIGN UP STEP 1: SEND OTP */
+                    /* SIGN UP STEP 1: LIVE INLINE VALIDATION */
                     /* ========================================== */
                     <form onSubmit={handleSignUpInitiate} className="auth-form-cluster">
+                        {signUpNotice && (
+                            <div className="auth-banner error">
+                                <AlertCircle size={16} />
+                                <span>{signUpNotice}</span>
+                            </div>
+                        )}
+
                         <div className="input-field-group">
                             <label>Full Name</label>
                             <div className="input-wrapper">
@@ -322,6 +395,7 @@ export default function AuthPage({ onLoginSuccess, onBackToStore }) {
                                 />
                             </div>
                         </div>
+
                         <div className="input-field-group">
                             <label>Email Address</label>
                             <div className="input-wrapper">
@@ -337,6 +411,7 @@ export default function AuthPage({ onLoginSuccess, onBackToStore }) {
                                 />
                             </div>
                         </div>
+
                         <div className="input-field-group">
                             <label>Mobile Number</label>
                             <div className="input-wrapper">
@@ -345,9 +420,11 @@ export default function AuthPage({ onLoginSuccess, onBackToStore }) {
                                     type="tel"
                                     inputMode="numeric"
                                     pattern="\d{10}"
-                                    placeholder="10-digit number"
+                                    placeholder="10-digit mobile number"
                                     value={regPhone}
-                                    onChange={(e) => setRegPhone(e.target.value.replace(/\D/g, "").slice(0, 10))}
+                                    onChange={(e) =>
+                                        setRegPhone(e.target.value.replace(/\D/g, "").slice(0, 10))
+                                    }
                                     minLength="10"
                                     maxLength="10"
                                     autoComplete="tel"
@@ -356,26 +433,54 @@ export default function AuthPage({ onLoginSuccess, onBackToStore }) {
                                 />
                             </div>
                         </div>
+
                         <div className="input-field-group">
-                            <label>Create Password</label>
-                            <div className="input-wrapper">
+                            <label>Password</label>
+                            <div className="input-wrapper has-toggle">
                                 <Lock size={16} className="field-icon" />
                                 <input
-                                    type="password"
-                                    placeholder="At least 6 characters"
+                                    type={showRegPassword ? "text" : "password"}
+                                    placeholder="Create a strong password"
                                     value={regPassword}
-                                    onChange={(e) => setRegPassword(e.target.value)}
+                                    onChange={(e) => {
+                                        setRegPassword(e.target.value);
+                                        if (signUpNotice) setSignUpNotice("");
+                                    }}
                                     autoComplete="new-password"
                                     disabled={isSubmitting}
                                     required
                                 />
+                                <button
+                                    type="button"
+                                    className="password-eye-btn"
+                                    onClick={() => setShowRegPassword((prev) => !prev)}
+                                    aria-label={showRegPassword ? "Hide password" : "Show password"}
+                                    tabIndex={-1}
+                                >
+                                    {showRegPassword ? <EyeOff size={17} /> : <Eye size={17} />}
+                                </button>
                             </div>
+
+                            {/* Live Inline Password Validation Checklist */}
+                            <ul className="password-rules-list" aria-live="polite">
+                                {passwordRules.map((rule) => (
+                                    <li
+                                        key={rule.id}
+                                        className={`password-rule-item ${rule.met ? "met" : ""}`}
+                                    >
+                                        <span className="rule-status-circle">
+                                            {rule.met && <Check size={11} strokeWidth={3} />}
+                                        </span>
+                                        <span>{rule.label}</span>
+                                    </li>
+                                ))}
+                            </ul>
                         </div>
 
                         <button
                             type="submit"
                             className="btn-auth-submit"
-                            disabled={isSubmitting}
+                            disabled={isSubmitting || !isRegPasswordValid}
                         >
                             {isSubmitting ? (
                                 <>
@@ -383,7 +488,7 @@ export default function AuthPage({ onLoginSuccess, onBackToStore }) {
                                 </>
                             ) : (
                                 <>
-                                    Send OTP <ArrowRight size={16} />
+                                    Create Account <ArrowRight size={16} />
                                 </>
                             )}
                         </button>
@@ -400,43 +505,38 @@ export default function AuthPage({ onLoginSuccess, onBackToStore }) {
                     /* SIGN UP STEP 2: VERIFY OTP */
                     /* ========================================== */
                     <form onSubmit={handleVerifyRegisterOtpAndCreate} className="auth-form-cluster">
-                        <div
-                            className="otp-verification-box"
-                            style={{
-                                background: "#f8fafc",
-                                padding: 20,
-                                borderRadius: 12,
-                                border: "1px solid #e2e8f0",
-                                textAlign: "center",
-                                marginBottom: 10
-                            }}
-                        >
-                            <Mail size={32} color="#0f172a" style={{ margin: "0 auto 10px" }} />
-                            <h4 style={{ margin: "0 0 6px", color: "#0f172a", fontSize: 16 }}>
-                                Verify Your Email
-                            </h4>
-                            <p style={{ margin: 0, fontSize: 13, color: "#64748b" }}>
-                                We sent a 6-digit registration code to <strong>{regEmail}</strong>
+                        {signUpNotice && (
+                            <div className="auth-banner error">
+                                <AlertCircle size={16} />
+                                <span>{signUpNotice}</span>
+                            </div>
+                        )}
+
+                        <div className="otp-verification-box">
+                            <div className="otp-icon-circle">
+                                <ShieldCheck size={26} />
+                            </div>
+                            <h4>Check your inbox</h4>
+                            <p>
+                                We sent a 6-digit code to <strong>{regEmail}</strong>
                             </p>
                         </div>
 
                         <div className="input-field-group">
+                            <label>Verification Code</label>
                             <div className="input-wrapper">
-                                <ShieldCheck size={16} className="field-icon" />
                                 <input
                                     type="text"
-                                    placeholder="Enter 6-Digit Code"
+                                    inputMode="numeric"
+                                    placeholder="000000"
                                     value={otp}
-                                    onChange={(e) => setOtp(e.target.value)}
+                                    onChange={(e) =>
+                                        setOtp(e.target.value.replace(/\D/g, "").slice(0, 6))
+                                    }
                                     maxLength="6"
                                     autoComplete="one-time-code"
                                     disabled={isSubmitting}
-                                    style={{
-                                        letterSpacing: "4px",
-                                        fontWeight: "bold",
-                                        textAlign: "center",
-                                        paddingLeft: 14
-                                    }}
+                                    className="otp-code-input"
                                     required
                                 />
                             </div>
@@ -445,7 +545,7 @@ export default function AuthPage({ onLoginSuccess, onBackToStore }) {
                         <button
                             type="submit"
                             className="btn-auth-submit"
-                            disabled={isSubmitting}
+                            disabled={isSubmitting || otp.length < 6}
                         >
                             {isSubmitting ? (
                                 <>
@@ -456,6 +556,19 @@ export default function AuthPage({ onLoginSuccess, onBackToStore }) {
                                     Verify & Create Account <CheckCircle2 size={16} />
                                 </>
                             )}
+                        </button>
+
+                        <button
+                            type="button"
+                            className="auth-secondary-link-btn"
+                            disabled={isSubmitting}
+                            onClick={() => {
+                                setSignUpStep(1);
+                                setOtp("");
+                                setSignUpNotice("");
+                            }}
+                        >
+                            Edit email or details
                         </button>
                     </form>
                 )}

@@ -1,15 +1,15 @@
 /* Unified Master Header Navbar Styling */
 .master-header {
-    position: fixed;  /* Changed from sticky to fixed */
+    position: fixed;
     top: 0;
     left: 0;
-    width: 100%;      /* Ensures it stretches full width */
+    width: 100%;
     z-index: 1000;
     background: #ffffff;
     box-shadow: 0 4px 20px rgba(0, 0, 0, 0.08);
 }
 
-/* Main Unified Desktop Navbar */
+/* Main Unified Desktop Navbar (UNTOUCHED) */
 .main-nav-bar {
     display: flex;
     justify-content: space-between;
@@ -67,8 +67,15 @@
 }
 
 @keyframes fadeInDropdown {
-    from { opacity: 0; transform: translateY(-6px); }
-    to { opacity: 1; transform: translateY(0); }
+    from {
+        opacity: 0;
+        transform: translateY(-6px);
+    }
+
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
 }
 
 .category-dropdown-item {
@@ -315,164 +322,153 @@
     font-weight: 800;
 }
 
-/* Mobile Header & Bottom Nav (Hidden on Desktop) */
-.mobile-top-header {
+/* Mobile Header, Floating Cart Bar & Bottom Nav (Hidden on Desktop) */
+.mobile-top-header,
+.mobile-bottom-navbar,
+.mobile-floating-cart-bar {
     display: none;
 }
 
-.mobile-bottom-navbar {
-    display: none;
+/* ============================================================
+   ROLLING DIGIT TICKER ANIMATION (ROBINHOOD-STYLE ODOMETER)
+   ============================================================ */
+.rolling-number-group {
+    display: inline-flex;
+    align-items: center;
+    font-variant-numeric: tabular-nums;
+    vertical-align: bottom;
 }
 
-/* Responsive Media Query for Mobile Views */
+.rolling-prefix,
+.rolling-separator {
+    display: inline-block;
+    height: 1.2em;
+    line-height: 1.2em;
+}
+
+.rolling-digit-window {
+    display: inline-flex;
+    align-items: flex-start;
+    height: 1.2em;
+    overflow: hidden;
+    position: relative;
+    -webkit-mask-image: linear-gradient(to bottom,
+            transparent 0%,
+            #000000 12%,
+            #000000 88%,
+            transparent 100%);
+    mask-image: linear-gradient(to bottom,
+            transparent 0%,
+            #000000 12%,
+            #000000 88%,
+            transparent 100%);
+}
+
+.rolling-digit-reel {
+    display: flex;
+    flex-direction: column;
+    height: max-content;
+    will-change: transform;
+}
+
+.rolling-digit-cell {
+    height: 1.2em;
+    line-height: 1.2em;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+}
+
+/* ============================================================
+   MOBILE ONLY: REDESIGNED TOP HEADER & APPLE-STYLE BOTTOM DOCK
+   ============================================================ */
 @media (max-width: 768px) {
     .main-nav-bar {
         display: none;
     }
 
+    /* NOTE: Keep .master-header free of backdrop-filter/transform so fixed children never trap */
+    .master-header {
+        background: transparent;
+        box-shadow: none;
+    }
+
+    /* 1. Redesigned Mobile Top Header */
     .mobile-top-header {
         display: flex;
         flex-direction: column;
-        padding: 10px 16px;
-        background: #ffffff;
-        border-bottom: 1px solid var(--border-light);
-        gap: 10px;
+        padding: 10px 14px 11px;
+        background: rgba(255, 255, 255, 0.94);
+        backdrop-filter: blur(16px);
+        -webkit-backdrop-filter: blur(16px);
+        border-bottom: 1px solid rgba(226, 232, 240, 0.85);
+        box-shadow: 0 2px 14px rgba(15, 23, 42, 0.05);
+        gap: 9px;
     }
 
     .mobile-top-row {
         display: flex;
         justify-content: space-between;
         align-items: center;
+        gap: 10px;
     }
 
-    .mobile-top-row .brand-identity h1 {
-        font-size: 17px;
-    }
-
-    .mobile-search-box {
+    .mobile-brand-group {
         display: flex;
         align-items: center;
-        background: #f8fafc;
-        border: 1px solid var(--border-light);
+        gap: 9px;
+        cursor: pointer;
+        min-width: 0;
+    }
+
+    .mobile-logo-badge {
+        width: 34px;
+        height: 34px;
         border-radius: 10px;
-        padding: 8px 12px;
-        gap: 8px;
-    }
-
-    .mobile-search-box input {
-        border: none;
-        background: transparent;
-        width: 100%;
-        font-size: 13px;
-    }
-
-    .mobile-icon-action-btn {
-        position: relative;
-        background: #f1f5f9;
-        border: none;
-        width: 38px;
-        height: 38px;
-        border-radius: 50%;
+        background: #ecfdf5;
+        border: 1px solid #d1fae5;
         display: flex;
         align-items: center;
         justify-content: center;
-        color: #0f172a;
+        overflow: hidden;
+        flex-shrink: 0;
     }
 
-    .brand-logo-img {
-        width: 10%;
+    .mobile-logo-img {
+        width: 24px;
+        height: 24px;
+        object-fit: contain;
     }
 
-    .mobile-badge {
-        position: absolute;
-        top: -2px;
-        right: -2px;
-        background: #ef4444;
-        color: white;
-        font-size: 10px;
-        padding: 2px 5px;
-        border-radius: 10px;
-        font-weight: 800;
-    }
-
-    /* Bottom Sticky Mobile Navbar */
-    .mobile-bottom-navbar {
-        display: flex;
-        position: fixed;
-        bottom: 0;
-        left: 0;
-        width: 100%;
-        background: #ffffff;
-        box-shadow: 0 -4px 20px rgba(0, 0, 0, 0.08);
-        border-top: 1px solid var(--border-light);
-        justify-content: space-around;
-        align-items: center;
-        padding: 8px 0;
-        z-index: 1050;
-    }
-
-    .mobile-nav-item {
+    .mobile-brand-copy {
         display: flex;
         flex-direction: column;
-        align-items: center;
-        background: transparent;
-        border: none;
-        color: var(--text-muted);
+        min-width: 0;
+    }
+
+    .mobile-brand-copy h1 {
+        font-size: 16px;
+        font-weight: 800;
+        color: #0f172a;
+        margin: 0;
+        line-height: 1.15;
+        letter-spacing: -0.3px;
+    }
+
+    .mobile-brand-copy span {
         font-size: 10.5px;
         font-weight: 600;
-        gap: 3px;
+        color: #065f46;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
     }
 
-    .mobile-nav-item.active,
-    .mobile-nav-item:hover {
-        color: var(--farm-emerald);
-    }
-
-    .cart-center-fab {
-        position: relative;
-        transform: translateY(-16px);
-    }
-
-    .fab-circle {
-        width: 48px;
-        height: 48px;
-        border-radius: 50%;
-        background: var(--farm-emerald);
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        box-shadow: 0 4px 12px rgba(13, 76, 60, 0.3);
-        position: relative;
-    }
-
-    .fab-count {
-        position: absolute;
-        top: 0;
-        right: 0;
-        background: #ef4444;
-        color: white;
-        font-size: 10px;
-        padding: 1px 5px;
-        border-radius: 10px;
-        font-weight: 800;
-    }
-
-    .cart-center-fab span {
-        font-size: 10.5px;
-        color: var(--text-dark);
-        margin-top: 2px;
-    }
-}
-
-/* Hide mobile floating cart bar on desktop */
-.mobile-floating-cart-bar {
-    display: none;
-}
-
-@media (max-width: 768px) {
     /* Mobile Top Categories Dropdown */
     .mobile-category-wrapper {
         position: relative;
+        flex-shrink: 0;
     }
 
     .mobile-category-trigger {
@@ -480,13 +476,18 @@
         align-items: center;
         gap: 6px;
         padding: 7px 12px;
-        border-radius: 10px;
+        border-radius: 999px;
         border: 1px solid #e2e8f0;
         background: #f8fafc;
         color: #0f172a;
-        font-size: 13px;
-        font-weight: 600;
+        font-size: 12.5px;
+        font-weight: 700;
         cursor: pointer;
+        transition: all 0.15s ease;
+    }
+
+    .mobile-category-trigger:active {
+        transform: scale(0.96);
     }
 
     .mobile-category-trigger .rotated {
@@ -498,16 +499,17 @@
         position: absolute;
         top: calc(100% + 8px);
         right: 0;
-        width: 220px;
+        width: 225px;
         background: #ffffff;
         border: 1px solid #e2e8f0;
-        border-radius: 14px;
-        box-shadow: 0 12px 28px rgba(15, 23, 42, 0.14);
+        border-radius: 16px;
+        box-shadow: 0 14px 32px rgba(15, 23, 42, 0.15);
         padding: 6px;
         z-index: 1200;
         display: flex;
         flex-direction: column;
-        gap: 4px;
+        gap: 3px;
+        animation: fadeInDropdown 0.18s ease forwards;
     }
 
     .mobile-category-item {
@@ -517,11 +519,11 @@
         width: 100%;
         padding: 10px 12px;
         border: none;
-        border-radius: 10px;
+        border-radius: 11px;
         background: transparent;
         color: #334155;
-        font-size: 13.5px;
-        font-weight: 500;
+        font-size: 13px;
+        font-weight: 600;
         text-align: left;
         cursor: pointer;
     }
@@ -530,25 +532,229 @@
     .mobile-category-item:hover {
         background: #ecfdf5;
         color: #065f46;
-        font-weight: 600;
+        font-weight: 700;
     }
 
-    /* Mobile Floating Cart Bar (Matches Screenshot 4) */
-    .mobile-floating-cart-bar {
+    /* Pill Search Bar */
+    .mobile-search-box {
+        display: flex;
+        align-items: center;
+        background: #f1f5f9;
+        border: 1px solid transparent;
+        border-radius: 999px;
+        padding: 8px 14px;
+        gap: 8px;
+        transition: all 0.2s ease;
+    }
+
+    .mobile-search-box:focus-within {
+        background: #ffffff;
+        border-color: #065f46;
+        box-shadow: 0 0 0 3px rgba(6, 95, 70, 0.1);
+    }
+
+    .mobile-search-box input {
+        border: none;
+        background: transparent;
+        width: 100%;
+        font-size: 13px;
+        color: #0f172a;
+    }
+
+    .mobile-search-clear-btn {
+        width: 20px;
+        height: 20px;
+        border-radius: 50%;
+        background: #cbd5e1;
+        color: #0f172a;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        flex-shrink: 0;
+        padding: 0;
+    }
+
+    /* 2. Apple-Style Floating Bottom Dock (Anchored to Bottom of Screen) */
+    .mobile-bottom-navbar {
+        display: flex;
+        align-items: center;
+        gap: 10px;
         position: fixed;
+        top: auto;
+        bottom: 14px;
         left: 14px;
         right: 14px;
-        bottom: 90px; /* clears the elevated green Cart circle in bottom nav */
+        z-index: 1060;
+        background: transparent;
+        pointer-events: none;
+    }
+
+    /* Left Frosted Pill Container (Home, Wishlist, Alerts, Profile) */
+    .mobile-nav-pill {
+        pointer-events: auto;
+        flex: 1;
+        height: 58px;
+        background: rgba(255, 255, 255, 0.94);
+        backdrop-filter: blur(20px);
+        -webkit-backdrop-filter: blur(20px);
+        border: 1px solid rgba(226, 232, 240, 0.95);
+        border-radius: 999px;
+        box-shadow: 0 10px 30px rgba(15, 23, 42, 0.12), 0 2px 8px rgba(15, 23, 42, 0.05);
+        display: flex;
+        align-items: center;
+        justify-content: space-around;
+        padding: 5px 6px;
+    }
+
+    .mobile-nav-item {
+        flex: 1;
+        height: 46px;
+        border-radius: 999px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        background: transparent;
+        border: none;
+        color: #64748b;
+        font-size: 10px;
+        font-weight: 700;
+        gap: 2px;
+        cursor: pointer;
+        transition: all 0.2s ease;
+    }
+
+    .mobile-nav-item.active {
+        background: #ecfdf5;
+        color: #065f46;
+    }
+
+    .mobile-nav-item:active {
+        transform: scale(0.94);
+    }
+
+    /* Separate Circular Cart Button at Last (Far Right) */
+    .mobile-cart-dock-btn {
+        pointer-events: auto;
+        position: relative;
+        width: 58px;
+        height: 58px;
+        border-radius: 50%;
+        background: #0f172a;
+        color: #ffffff;
+        border: none;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        flex-shrink: 0;
+        cursor: pointer;
+        box-shadow: 0 10px 26px rgba(15, 23, 42, 0.28);
+        transition: transform 0.18s ease, background 0.2s ease;
+    }
+
+    .mobile-cart-dock-btn:active {
+        transform: scale(0.92);
+    }
+
+    .mobile-cart-dock-badge {
+        position: absolute;
+        top: -2px;
+        right: -2px;
+        min-width: 20px;
+        height: 20px;
+        padding: 0 5px;
+        border-radius: 999px;
+        background: #16a34a;
+        color: #ffffff;
+        border: 2px solid #ffffff;
+        font-size: 10.5px;
+        font-weight: 800;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        line-height: 1;
+    }
+
+    /* 3. Mobile Floating Cart Summary Bar (Stable & Smooth) */
+    .mobile-floating-cart-bar {
+        position: fixed;
+        top: auto;
+        left: 14px;
+        right: 14px;
+        bottom: 82px;
         z-index: 1050;
         display: flex;
         align-items: center;
         justify-content: space-between;
-        background: #064e2e;
+        background: linear-gradient(135deg, #064e2e 0%, #0a6b3f 100%);
         color: #ffffff;
         padding: 12px 18px;
         border-radius: 18px;
-        box-shadow: 0 8px 22px rgba(6, 78, 46, 0.35);
+        border: 1px solid rgba(255, 255, 255, 0.14);
+        box-shadow: 0 10px 26px rgba(6, 78, 46, 0.36);
         cursor: pointer;
+        overflow: hidden;
+        transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1),
+            box-shadow 0.24s ease,
+            border-color 0.24s ease;
+    }
+
+    /* Runs ONLY once when bar first mounts */
+    .mobile-floating-cart-bar.is-entering {
+        animation: floatingCartSlideIn 0.38s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    /* One-shot sheen sweep on item add (never resets base animation) */
+    .cart-bar-sheen-layer {
+        position: absolute;
+        top: 0;
+        left: -120%;
+        width: 75%;
+        height: 100%;
+        background: linear-gradient(105deg,
+                transparent 20%,
+                rgba(255, 255, 255, 0.24) 50%,
+                transparent 80%);
+        pointer-events: none;
+        animation: cartBarSheenSweep 0.65s ease forwards;
+    }
+
+    /* Hover lift, glow & chevron slide */
+    .mobile-floating-cart-bar:hover {
+        transform: translateY(-3px) scale(1.012);
+        box-shadow: 0 14px 32px rgba(6, 78, 46, 0.48), 0 0 0 2px rgba(74, 222, 128, 0.32);
+        border-color: rgba(134, 239, 172, 0.45);
+    }
+
+    .mobile-floating-cart-bar:hover .cart-bar-chevron {
+        transform: translateX(4px);
+    }
+
+    /* Tap feedback */
+    .mobile-floating-cart-bar:active {
+        transform: scale(0.975);
+    }
+
+    @keyframes floatingCartSlideIn {
+        from {
+            opacity: 0;
+            transform: translateY(20px) scale(0.96);
+        }
+
+        to {
+            opacity: 1;
+            transform: translateY(0) scale(1);
+        }
+    }
+
+    @keyframes cartBarSheenSweep {
+        0% {
+            left: -120%;
+        }
+
+        100% {
+            left: 150%;
+        }
     }
 
     .mobile-floating-cart-left {
@@ -559,14 +765,19 @@
 
     .mobile-floating-cart-sub {
         font-size: 12px;
-        color: rgba(255, 255, 255, 0.85);
-        font-weight: 400;
+        color: rgba(255, 255, 255, 0.88);
+        font-weight: 500;
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
     }
 
     .mobile-floating-cart-total {
-        font-size: 18px;
-        font-weight: 700;
+        font-size: 19px;
+        font-weight: 800;
         line-height: 1.15;
+        display: inline-flex;
+        align-items: center;
     }
 
     .mobile-floating-cart-right {
@@ -575,5 +786,35 @@
         gap: 4px;
         font-size: 16px;
         font-weight: 700;
+    }
+
+    .cart-bar-chevron {
+        transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .mobile-nav-icon-wrap {
+        position: relative;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+    }
+
+    .mobile-alert-badge {
+        position: absolute;
+        top: -4px;
+        right: -7px;
+        min-width: 15px;
+        height: 15px;
+        padding: 0 3px;
+        border-radius: 999px;
+        background: #ef4444;
+        color: #ffffff;
+        border: 1.5px solid #ffffff;
+        font-size: 9px;
+        font-weight: 800;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        line-height: 1;
     }
 }

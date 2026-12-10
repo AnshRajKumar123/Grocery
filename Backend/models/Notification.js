@@ -1,0 +1,50 @@
+const mongoose = require('mongoose');
+
+const NotificationSchema = new mongoose.Schema({
+    userEmail: {
+        type: String,
+        required: true,
+        index: true
+    },
+    type: {
+        type: String,
+        enum: [
+            'welcome_coupon',
+            'login',
+            'logout',
+            'order_placed',
+            'order_arrived',
+            'udhar_unlocked',
+            'milestone_coupon'
+        ],
+        required: true
+    },
+    title: {
+        type: String,
+        required: true
+    },
+    message: {
+        type: String,
+        required: true
+    },
+    orderId: {
+        type: String,
+        default: ''
+    },
+    coupon: {
+        code: { type: String, default: '' },
+        discountPercent: { type: Number, default: 0 },
+        label: { type: String, default: '' },
+        milestone: { type: Number, default: 0 }
+    },
+    isRead: {
+        type: Boolean,
+        default: false
+    },
+    createdAt: {
+        type: Date,
+        default: Date.now
+    }
+});
+
+module.exports = mongoose.model('Notification', NotificationSchema);

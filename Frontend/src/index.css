@@ -6,7 +6,7 @@
 @import url('https://fonts.googleapis.com/css2?family=Playwrite+HU:wght@100..400&display=swap');
 
 :root {
-    
+
     /* Global Typography */
     --font-main: 'Plus Jakarta Sans', sans-serif;
     --font-heading: 'Quicksand', sans-serif;
@@ -52,9 +52,11 @@
     box-sizing: border-box;
 }
 
-html, body {
+html,
+body {
     width: 100%;
-    overflow-x: hidden; /* Prevents horizontal scrolling/gaps */
+    overflow-x: hidden;
+    /* Prevents horizontal scrolling/gaps */
     margin: 0;
     padding: 0;
 }
@@ -111,7 +113,8 @@ select {
     min-height: 100vh;
     display: flex;
     flex-direction: column;
-    padding-top: 70px; /* <--- ADD THIS to offset the desktop navbar height */
+    padding-top: 70px;
+    /* <--- ADD THIS to offset the desktop navbar height */
 }
 
 main {
@@ -135,11 +138,18 @@ main {
     }
 
     .app-root-shell {
-        padding-top: 100px; /* <--- Mobile navbar is taller due to the search bar */
-        padding-bottom: 60px; /* Protects bottom from mobile nav overlap */
+        padding-top: 100px;
+        /* <--- Mobile navbar is taller due to the search bar */
+        padding-bottom: 60px;
+        /* Protects bottom from mobile nav overlap */
     }
 
     .app-root-shell.is-checkout-route {
         padding-bottom: 0;
+    }
+
+    .app-root-shell.is-auth-route {
+        padding-top: 0 !important;
+        padding-bottom: 0 !important;
     }
 }
