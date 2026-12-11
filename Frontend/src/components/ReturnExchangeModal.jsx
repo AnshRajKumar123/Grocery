@@ -42,7 +42,6 @@ export function getOrderReturnWindowStatus(order, now = new Date()) {
         };
     }
 
-    // 1. Determine delivery timestamp
     let deliveredAt;
     if (order.deliveredAt) {
         deliveredAt = new Date(order.deliveredAt);
@@ -54,7 +53,6 @@ export function getOrderReturnWindowStatus(order, now = new Date()) {
         deliveredAt = new Date(createdAt.getTime() + totalDurationMins * 60000);
     }
 
-    // 2. Order-level admin override takes priority; otherwise product catalog / item setting (7 days)
     let windowDays = DEFAULT_RETURN_WINDOW_DAYS;
     if (typeof order.returnWindowDays === "number" && !isNaN(order.returnWindowDays)) {
         windowDays = order.returnWindowDays;

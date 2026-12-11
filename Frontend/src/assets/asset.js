@@ -19,10 +19,10 @@ import Product18 from './Images/Product18.jpeg';
 import Product19 from './Images/Product19.jpeg';
 import Product20 from './Images/Product20.jpeg';
 import Product21 from './Images/Product21.jpeg';
-import Product22 from './Images/Product22.png'; // Fixed extension
-import Product23 from './Images/Product23.png'; // Fixed extension
+import Product22 from './Images/Product22.png';
+import Product23 from './Images/Product23.png';
 import Product24 from './Images/Product24.jpeg';
-import Product25 from './Images/Product25.png'; // Fixed extension
+import Product25 from './Images/Product25.png';
 import Product26 from './Images/Product26.jpeg';
 import Product27 from './Images/Product27.jpeg';
 import Product28 from './Images/Product28.jpeg';
@@ -35,6 +35,8 @@ import Product34 from './Images/Product34.jpeg';
 import Product35 from './Images/Product35.jpeg';
 
 import WebsiteLogo from './Images/WebsiteLogo.jpeg';
+
+export const DEFAULT_RETURN_WINDOW_DAYS = 7;
 
 export const STORE_INFO = {
     name: "Kisan & Parivaar SuperMall",
@@ -162,7 +164,7 @@ export const PRODUCTS_CATALOG = {
             unit: "100 ml Bottle",
             rating: 4.9,
             returnPolicy: "exchange",
-            returnWindowDays: 5,
+            returnWindowDays: 7,
             image: Product4,
             description: "High efficacy systemic pest control for aphids, jassids, and thrips."
         },
@@ -252,7 +254,7 @@ export const PRODUCTS_CATALOG = {
             unit: "1 Bottle",
             rating: 4.9,
             returnPolicy: "exchange",
-            returnWindowDays: 5,
+            returnWindowDays: 7,
             image: Product10,
             description: "Recommended for all crops."
         },
@@ -285,7 +287,7 @@ export const PRODUCTS_CATALOG = {
             unit: "10 kg Pack",
             rating: 4.8,
             returnPolicy: "exchange",
-            returnWindowDays: 3,
+            returnWindowDays: 7,
             image: Product12,
             description: "100% whole wheat flour ground from heavy grains."
         },
@@ -300,7 +302,7 @@ export const PRODUCTS_CATALOG = {
             unit: "1 Litre Pouch",
             rating: 4.9,
             returnPolicy: "exchange",
-            returnWindowDays: 3,
+            returnWindowDays: 7,
             image: Product13,
             description: "Cold-pressed pure mustard oil with authentic aroma."
         },
@@ -315,7 +317,7 @@ export const PRODUCTS_CATALOG = {
             unit: "1 kg Pack",
             rating: 5.0,
             returnPolicy: "exchange",
-            returnWindowDays: 3,
+            returnWindowDays: 7,
             image: Product14,
             description: "Desh ka namak with iodized micro-minerals."
         },
@@ -330,7 +332,7 @@ export const PRODUCTS_CATALOG = {
             unit: "5 kg Bag",
             rating: 4.9,
             returnPolicy: "both",
-            returnWindowDays: 5,
+            returnWindowDays: 7,
             image: Product15,
             description: "Aged long grain aromatic rice for biryanis and daily dining."
         },
@@ -345,7 +347,7 @@ export const PRODUCTS_CATALOG = {
             unit: "3 Kg",
             rating: 4.7,
             returnPolicy: "both",
-            returnWindowDays: 5,
+            returnWindowDays: 7,
             image: Product16,
             description: "Helps to control sugar level. 100% Natural."
         },
@@ -360,7 +362,7 @@ export const PRODUCTS_CATALOG = {
             unit: "143g",
             rating: 4.8,
             returnPolicy: "return",
-            returnWindowDays: 2,
+            returnWindowDays: 7,
             image: Product17,
             description: "100% sustainably sourced cocoa with roasted hazelnuts."
         },
@@ -375,7 +377,7 @@ export const PRODUCTS_CATALOG = {
             unit: "150g",
             rating: 4.9,
             returnPolicy: "return",
-            returnWindowDays: 2,
+            returnWindowDays: 7,
             image: Product18,
             description: "Classic creamy milk chocolate, 100% sustainably sourced cocoa."
         },
@@ -390,7 +392,7 @@ export const PRODUCTS_CATALOG = {
             unit: "3 x 250g",
             rating: 4.9,
             returnPolicy: "both",
-            returnWindowDays: 5,
+            returnWindowDays: 7,
             image: Product19,
             description: "Premium quality almonds for a healthy lifestyle."
         }
@@ -498,7 +500,7 @@ export const PRODUCTS_CATALOG = {
             unit: "12 Brushes + Pouch",
             rating: 4.6,
             returnPolicy: "both",
-            returnWindowDays: 10,
+            returnWindowDays: 7,
             image: Product26,
             description: "Complete synthetic makeup brush kit for flawless application."
         },
@@ -573,7 +575,7 @@ export const PRODUCTS_CATALOG = {
             unit: "Palette",
             rating: 4.9,
             returnPolicy: "both",
-            returnWindowDays: 10,
+            returnWindowDays: 7,
             image: Product31,
             description: "Set of 2 eyeshadow palette nude edition and rose gold."
         },
