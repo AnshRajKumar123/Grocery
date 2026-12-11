@@ -1,5 +1,5 @@
 /* ============================================================
-   PRODUCT DETAIL VIEW - REFINED LAYOUT
+   PRODUCT DETAIL VIEW - REFINED MULTI-IMAGE & DYNAMIC ACCENT UI
    ============================================================ */
 
 .details-page-canvas {
@@ -42,30 +42,38 @@
     border-color: #cbd5e1;
 }
 
-/* Main Split Grid */
+/* Main Split Grid (Desktop) */
 .product-details-grid {
     display: grid;
     grid-template-columns: 1fr 1.2fr;
-    gap: 50px;
+    gap: 44px;
     background: #ffffff;
     border: 1px solid var(--border-light);
     border-radius: 20px;
-    padding: 40px;
+    padding: 36px;
     box-shadow: var(--shadow-sm);
     margin-bottom: 40px;
 }
 
-/* Image Showcase (Cleaned) */
+.desktop-gallery-column {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+}
+
 .details-image-showcase {
     position: relative;
     background: #f8fafc;
-    border-radius: 16px;
+    border-radius: 18px;
     border: 1px solid var(--border-light);
-    height: 520px;
+    height: 460px;
     display: flex;
     align-items: center;
     justify-content: center;
     padding: 30px;
+    overflow: hidden;
+    cursor: zoom-in;
+    transition: background 0.35s ease, border-color 0.35s ease;
 }
 
 .details-image-showcase img {
@@ -76,7 +84,58 @@
 }
 
 .details-image-showcase:hover img {
-    transform: scale(1.06);
+    transform: scale(1.05);
+}
+
+.desktop-zoom-pill {
+    position: absolute;
+    bottom: 14px;
+    right: 14px;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    background: rgba(255, 255, 255, 0.9);
+    backdrop-filter: blur(8px);
+    border: 1px solid #e2e8f0;
+    color: #0f172a;
+    padding: 6px 12px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 700;
+    box-shadow: 0 2px 8px rgba(15, 23, 42, 0.08);
+}
+
+.desktop-thumbs-strip {
+    display: flex;
+    gap: 10px;
+    overflow-x: auto;
+    padding-bottom: 4px;
+}
+
+.desktop-thumb-btn {
+    width: 68px;
+    height: 68px;
+    min-width: 68px;
+    border-radius: 12px;
+    background: #f8fafc;
+    border: 2px solid #e2e8f0;
+    padding: 6px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    transition: all 0.15s ease;
+}
+
+.desktop-thumb-btn.active {
+    border-width: 2.5px;
+    background: #ffffff;
+}
+
+.desktop-thumb-btn img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
 }
 
 /* Information Panel */
@@ -99,11 +158,8 @@
     margin-bottom: 8px;
 }
 
-.theme-kirana .dept-category { color: var(--kirana-orange); }
-.theme-beauty .dept-category { color: var(--beauty-sand); }
-
 .details-header-meta h2 {
-    font-size: 32px;
+    font-size: 30px;
     font-weight: 800;
     color: #0f172a;
     line-height: 1.2;
@@ -137,7 +193,7 @@
 
 /* Pricing Section */
 .details-pricing-deck {
-    margin-bottom: 24px;
+    margin-bottom: 20px;
 }
 
 .main-price-row {
@@ -160,8 +216,8 @@
 }
 
 .discount-tag {
-    background: #fee2e2;
-    color: #ef4444;
+    background: #dcfce7;
+    color: #15803d;
     font-size: 13px;
     font-weight: 800;
     padding: 4px 10px;
@@ -171,7 +227,8 @@
 
 .inclusive-tax-note {
     font-size: 12px;
-    color: #94a3b8;
+    color: #16a34a;
+    font-weight: 700;
     margin-top: 4px;
 }
 
@@ -179,7 +236,7 @@
     height: 1px;
     background: var(--border-light);
     width: 100%;
-    margin: 24px 0;
+    margin: 20px 0;
 }
 
 /* Description Block */
@@ -187,36 +244,36 @@
     font-size: 16px;
     font-weight: 800;
     color: #0f172a;
-    margin-bottom: 10px;
+    margin-bottom: 8px;
 }
 
 .product-description-block p {
-    font-size: 15px;
+    font-size: 14.5px;
     color: #475569;
-    line-height: 1.7;
+    line-height: 1.65;
 }
 
 /* Specifications Grid */
 .details-highlights-grid {
     display: grid;
     grid-template-columns: 1fr 1fr;
-    gap: 16px;
-    margin-top: 24px;
+    gap: 12px;
+    margin-top: 20px;
 }
 
 .highlight-item {
     background: #f8fafc;
-    padding: 14px 16px;
+    padding: 12px 16px;
     border-radius: 12px;
     border: 1px solid var(--border-light);
     display: flex;
     flex-direction: column;
-    gap: 4px;
+    gap: 3px;
 }
 
 .hl-label {
     color: #64748b;
-    font-size: 11.5px;
+    font-size: 11px;
     font-weight: 700;
     text-transform: uppercase;
     letter-spacing: 0.5px;
@@ -232,8 +289,8 @@
 .purchase-controls-row {
     display: flex;
     align-items: center;
-    gap: 16px;
-    margin-bottom: 30px;
+    gap: 12px;
+    margin-bottom: 24px;
 }
 
 .modern-qty-selector {
@@ -242,13 +299,13 @@
     gap: 8px;
     background: #f8fafc;
     border: 1.5px solid var(--border-light);
-    padding: 0 16px;
+    padding: 0 14px;
     border-radius: 12px;
-    height: 52px;
+    height: 50px;
 }
 
 .qty-label {
-    font-size: 14px;
+    font-size: 13.5px;
     font-weight: 700;
     color: #475569;
 }
@@ -265,31 +322,58 @@
 
 .btn-detail-add-cart {
     flex: 1;
-    height: 52px;
+    height: 50px;
     border-radius: 12px;
     color: #ffffff;
-    font-size: 15px;
+    font-size: 14.5px;
     font-weight: 800;
     display: flex;
     align-items: center;
     justify-content: center;
-    gap: 10px;
+    gap: 8px;
     transition: var(--transition);
     box-shadow: 0 4px 14px rgba(0, 0, 0, 0.1);
 }
 
 .btn-detail-add-cart:hover {
     transform: translateY(-2px);
-    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.15);
 }
 
-.theme-fertilizer .btn-detail-add-cart { background: var(--farm-emerald); }
-.theme-kirana .btn-detail-add-cart { background: var(--kirana-orange); }
-.theme-beauty .btn-detail-add-cart { background: var(--beauty-crimson); }
+.theme-fertilizer .btn-detail-add-cart {
+    background: var(--farm-emerald);
+}
+
+.theme-kirana .btn-detail-add-cart {
+    background: var(--kirana-orange);
+}
+
+.theme-beauty .btn-detail-add-cart {
+    background: var(--beauty-crimson);
+}
+
+.btn-detail-buy-now {
+    height: 50px;
+    padding: 0 20px;
+    border-radius: 12px;
+    background: #0f172a;
+    color: #ffffff;
+    font-size: 14.5px;
+    font-weight: 800;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    transition: var(--transition);
+}
+
+.btn-detail-buy-now:hover {
+    background: #1e293b;
+    transform: translateY(-2px);
+}
 
 .btn-detail-wishlist {
-    width: 52px;
-    height: 52px;
+    width: 50px;
+    height: 50px;
     border-radius: 12px;
     background: #f8fafc;
     border: 1.5px solid var(--border-light);
@@ -298,12 +382,6 @@
     align-items: center;
     justify-content: center;
     transition: var(--transition);
-}
-
-.btn-detail-wishlist:hover {
-    background: #f1f5f9;
-    border-color: #cbd5e1;
-    color: #0f172a;
 }
 
 .btn-detail-wishlist.saved {
@@ -317,7 +395,7 @@
     display: flex;
     gap: 20px;
     background: #f8fafc;
-    padding: 20px;
+    padding: 16px 20px;
     border-radius: 12px;
     flex-wrap: wrap;
 }
@@ -350,7 +428,7 @@
     background: #ffffff;
     border: 1px solid var(--border-light);
     border-radius: 20px;
-    padding: 40px;
+    padding: 36px;
     box-shadow: var(--shadow-sm);
 }
 
@@ -358,8 +436,8 @@
     display: flex;
     justify-content: space-between;
     align-items: center;
-    margin-bottom: 30px;
-    padding-bottom: 20px;
+    margin-bottom: 24px;
+    padding-bottom: 18px;
     border-bottom: 1px solid var(--border-light);
 }
 
@@ -380,23 +458,18 @@
     font-weight: 700;
     font-size: 14px;
     color: #0f172a;
-    transition: var(--transition);
-}
-
-.btn-write-review:hover {
-    background: #f1f5f9;
 }
 
 .reviews-grid {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
-    gap: 24px;
+    gap: 20px;
 }
 
 .review-card {
     background: #f8fafc;
     border: 1px solid var(--border-light);
-    padding: 24px;
+    padding: 20px;
     border-radius: 16px;
 }
 
@@ -404,12 +477,12 @@
     display: flex;
     align-items: center;
     gap: 12px;
-    margin-bottom: 12px;
+    margin-bottom: 10px;
 }
 
 .reviewer-avatar {
-    width: 40px;
-    height: 40px;
+    width: 38px;
+    height: 38px;
     border-radius: 50%;
     background: #cbd5e1;
     color: #ffffff;
@@ -417,7 +490,7 @@
     align-items: center;
     justify-content: center;
     font-weight: 800;
-    font-size: 16px;
+    font-size: 15px;
 }
 
 .reviewer-meta {
@@ -445,19 +518,14 @@
 .review-stars {
     display: flex;
     gap: 2px;
-    margin-bottom: 12px;
+    margin-bottom: 10px;
 }
 
 .review-body-text {
     font-size: 14px;
     color: #475569;
     line-height: 1.6;
-    margin-bottom: 16px;
-}
-
-.review-helpful-action {
-    display: flex;
-    align-items: center;
+    margin-bottom: 14px;
 }
 
 .btn-helpful {
@@ -469,19 +537,14 @@
     color: #64748b;
     font-size: 12px;
     font-weight: 700;
-    transition: var(--transition);
 }
 
-.btn-helpful:hover {
-    color: #0f172a;
-}
-
-/* Tablet breakpoint (between 769px and 960px) */
+/* Tablet breakpoint */
 @media (max-width: 960px) and (min-width: 769px) {
     .product-details-grid {
         grid-template-columns: 1fr;
         padding: 24px;
-        gap: 30px;
+        gap: 28px;
     }
 
     .details-image-showcase {
@@ -490,7 +553,7 @@
 }
 
 /* ============================================================
-   MOBILE ONLY: APP-STYLE PRODUCT DETAILS VIEW (<= 768px)
+   MOBILE ONLY: AMAZON-STYLE HERO STAGE + DYNAMIC ACCENT GRADIENT
    ============================================================ */
 @media (max-width: 768px) {
     .desktop-product-details-view {
@@ -505,92 +568,154 @@
     }
 
     .details-page-canvas {
-        padding: 12px 14px 150px; /* clears bottom nav + floating cart bar */
+        padding: 12px 14px 155px;
+        /* clears floating cart bar + bottom dock */
         background: #f4f5f2;
         min-height: calc(100vh - 110px);
         max-width: 100%;
         overflow-x: hidden;
     }
 
-    /* 1. Hero Product Image Stage */
+    /* 1. Hero Image Stage with Dynamic Image Accent Gradient */
     .mpd-hero-stage {
         position: relative;
-        background: #ffffff;
-        border-radius: 20px;
-        padding: 46px 20px 22px;
-        box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04);
+        border-radius: 22px;
+        border: 1px solid #e2e8f0;
+        padding: 52px 58px 20px;
+        min-height: 270px;
+        box-shadow: 0 4px 14px rgba(15, 23, 42, 0.05);
         display: flex;
         align-items: center;
         justify-content: center;
+        overflow: hidden;
+        transition: background 0.35s ease, border-color 0.35s ease;
     }
 
-    .mpd-floating-top-controls {
-        position: absolute;
-        top: 12px;
-        left: 12px;
-        right: 12px;
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        z-index: 5;
-    }
-
-    .mpd-float-pill-btn {
-        display: inline-flex;
-        align-items: center;
-        gap: 4px;
-        background: #f8fafc;
-        border: 1px solid #e2e8f0;
-        color: #0f172a;
-        padding: 6px 12px 6px 8px;
-        border-radius: 999px;
-        font-size: 13px;
-        font-weight: 700;
-        cursor: pointer;
-    }
-
-    .mpd-float-icon-btn {
-        width: 36px;
-        height: 36px;
+    .mpd-stage-circle-btn {
+        width: 38px;
+        height: 38px;
         border-radius: 50%;
-        background: #f8fafc;
-        border: 1px solid #e2e8f0;
+        background: rgba(255, 255, 255, 0.92);
+        backdrop-filter: blur(10px);
+        -webkit-backdrop-filter: blur(10px);
+        border: 1px solid rgba(226, 232, 240, 0.9);
         display: flex;
         align-items: center;
         justify-content: center;
+        color: #0f172a;
+        box-shadow: 0 3px 10px rgba(15, 23, 42, 0.08);
         cursor: pointer;
     }
 
-    .mpd-float-icon-btn.saved {
+    .mpd-stage-circle-btn.saved {
         background: #fef2f2;
         border-color: #fecaca;
     }
 
-    .mpd-image-frame {
-        width: 100%;
-        height: 195px;
+    .mpd-stage-back {
+        position: absolute;
+        top: 12px;
+        left: 12px;
+        z-index: 6;
+    }
+
+    /* Left Vertical Thumbnail Rail (Thumb 1, Thumb 2, +N More) */
+    .mpd-left-thumb-rail {
+        position: absolute;
+        left: 12px;
+        top: 60px;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        z-index: 6;
+    }
+
+    .mpd-rail-thumb {
+        width: 44px;
+        height: 44px;
+        border-radius: 12px;
+        background: rgba(255, 255, 255, 0.94);
+        border: 1.5px solid rgba(226, 232, 240, 0.95);
+        padding: 4px;
         display: flex;
         align-items: center;
         justify-content: center;
+        overflow: hidden;
+        box-shadow: 0 2px 8px rgba(15, 23, 42, 0.06);
+        cursor: pointer;
+    }
+
+    .mpd-rail-thumb.active {
+        border-width: 2.2px;
+        background: #ffffff;
+    }
+
+    .mpd-rail-thumb img {
+        width: 100%;
+        height: 100%;
+        object-fit: contain;
+    }
+
+    .mpd-rail-more-pill {
+        width: 44px;
+        height: 36px;
+        border-radius: 12px;
+        background: rgba(255, 255, 255, 0.94);
+        border: 1.5px solid rgba(226, 232, 240, 0.95);
+        color: #0f172a;
+        font-size: 12.5px;
+        font-weight: 800;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        box-shadow: 0 2px 8px rgba(15, 23, 42, 0.06);
+        cursor: pointer;
+    }
+
+    .mpd-rail-more-pill.active {
+        background: #0f172a;
+        color: #ffffff;
+        border-color: #0f172a;
+    }
+
+    /* Right Vertical Floating Icons (Wishlist & Share) */
+    .mpd-right-action-rail {
+        position: absolute;
+        top: 12px;
+        right: 12px;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        z-index: 6;
+    }
+
+    .mpd-image-frame {
+        width: 100%;
+        height: 205px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        cursor: zoom-in;
     }
 
     .mpd-image-frame img {
         max-width: 100%;
         max-height: 100%;
         object-fit: contain;
+        transition: transform 0.25s ease;
     }
 
     /* 2. Cards Base */
     .mpd-card {
         background: #ffffff;
-        border-radius: 18px;
+        border-radius: 20px;
         padding: 16px;
         box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04);
         width: 100%;
         box-sizing: border-box;
     }
 
-    .mpd-meta-top-row {
+    .mpd-brand-rating-row {
         display: flex;
         align-items: center;
         justify-content: space-between;
@@ -598,131 +723,209 @@
         margin-bottom: 6px;
     }
 
-    .mpd-dept-tag {
-        font-size: 11px;
+    .mpd-brand-link {
+        font-size: 12px;
         font-weight: 800;
         text-transform: uppercase;
-        letter-spacing: 0.6px;
-        color: var(--farm-emerald);
+        letter-spacing: 0.4px;
     }
 
-    .theme-kirana .mpd-dept-tag {
-        color: var(--kirana-orange);
-    }
-
-    .theme-beauty .mpd-dept-tag {
-        color: var(--beauty-crimson);
-    }
-
-    .mpd-rating-pill {
+    .mpd-stars-summary {
         display: inline-flex;
         align-items: center;
         gap: 4px;
-        background: #16a34a;
-        color: #ffffff;
-        padding: 3px 8px;
-        border-radius: 999px;
-        font-size: 11.5px;
+        font-size: 12px;
+        color: #475569;
+    }
+
+    .mpd-stars-summary strong {
+        color: #0f172a;
         font-weight: 800;
     }
 
-    .mpd-rating-pill small {
-        font-weight: 500;
-        opacity: 0.9;
-        font-size: 10.5px;
+    .mpd-mini-stars {
+        display: inline-flex;
+        align-items: center;
+        gap: 1px;
     }
 
     .mpd-product-title {
         font-size: 20px;
         font-weight: 800;
-        color: #111827;
+        color: #0f172a;
         line-height: 1.25;
         margin: 0 0 4px;
         letter-spacing: -0.3px;
     }
 
-    .mpd-unit-subtitle {
-        display: block;
-        font-size: 12px;
+    .mpd-title-unit {
         font-weight: 600;
-        color: #6b7280;
-        margin-bottom: 12px;
+        color: #64748b;
+        font-size: 16px;
     }
 
-    /* Pricing Deck */
-    .mpd-price-deck {
+    .mpd-social-proof {
+        font-size: 12px;
+        font-weight: 700;
+        color: #475569;
+        margin: 0 0 12px;
+    }
+
+    /* 3-Column Delivery & Return/Exchange Policy Tiles */
+    .mpd-policy-trio-grid {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 8px;
+        margin-bottom: 10px;
+    }
+
+    .mpd-policy-tile {
+        background: #f8fafc;
+        border: 1px solid #f1f5f9;
+        border-radius: 13px;
+        padding: 10px 8px;
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+    }
+
+    .mpd-policy-tile-top {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        font-size: 10.5px;
+        font-weight: 600;
+        color: #64748b;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    .mpd-policy-tile strong {
+        font-size: 12px;
+        font-weight: 800;
+        color: #0f172a;
+        line-height: 1.2;
+    }
+
+    /* Delivering To Location Strip */
+    .mpd-location-strip {
         display: flex;
         align-items: center;
         justify-content: space-between;
-        flex-wrap: wrap;
-        gap: 6px;
+        gap: 8px;
         padding: 10px 12px;
-        background: #f8fafc;
         border-radius: 12px;
+        background: #f8fafc;
+        border: 1px solid #f1f5f9;
+        cursor: pointer;
+    }
+
+    .mpd-location-left {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        font-size: 12px;
+        color: #334155;
+        min-width: 0;
+    }
+
+    .mpd-location-left span {
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    .mpd-location-update {
+        font-size: 12px;
+        font-weight: 800;
+        color: #0284c7;
+        flex-shrink: 0;
+    }
+
+    /* 3. Price, Quantity & Dual CTA Card */
+    .mpd-buy-top-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
         margin-bottom: 14px;
     }
 
-    .mpd-price-main {
+    .mpd-price-stack {
+        display: flex;
+        flex-direction: column;
+        gap: 3px;
+    }
+
+    .mpd-price-figures {
         display: flex;
         align-items: baseline;
-        gap: 8px;
+        gap: 6px;
+    }
+
+    .mpd-currency {
+        font-size: 16px;
+        font-weight: 800;
+        color: #0f172a;
+        align-self: flex-start;
+        margin-top: 3px;
     }
 
     .mpd-sale-price {
-        font-size: 24px;
+        font-size: 28px;
         font-weight: 900;
-        color: #111827;
+        color: #0f172a;
         line-height: 1;
+        letter-spacing: -0.6px;
     }
 
     .mpd-mrp-price {
-        font-size: 14px;
-        color: #9ca3af;
+        font-size: 13.5px;
+        color: #94a3b8;
         font-weight: 500;
     }
 
     .mpd-discount-pill {
         background: #dcfce7;
         color: #15803d;
-        font-size: 11px;
+        font-size: 10.5px;
         font-weight: 800;
-        padding: 3px 7px;
+        padding: 2px 6px;
         border-radius: 6px;
     }
 
-    .mpd-tax-note {
-        font-size: 11px;
-        color: #6b7280;
-        font-weight: 500;
+    .mpd-stock-line {
+        font-size: 11.5px;
+        color: #64748b;
     }
 
-    /* Purchase Bar (Stepper + Add to Cart CTA) */
-    .mpd-purchase-bar {
-        display: flex;
-        align-items: center;
-        gap: 10px;
+    .mpd-stock-line strong {
+        color: #16a34a;
+        font-weight: 800;
     }
 
+    /* Pill Quantity Stepper */
     .mpd-qty-stepper {
         display: flex;
         align-items: center;
         justify-content: space-between;
         background: #f1f5f9;
         border: 1px solid #e2e8f0;
-        border-radius: 12px;
-        height: 46px;
-        padding: 0 6px;
-        min-width: 104px;
+        border-radius: 999px;
+        height: 40px;
+        padding: 0 5px;
+        min-width: 102px;
         flex-shrink: 0;
     }
 
     .mpd-qty-stepper button {
-        width: 32px;
-        height: 32px;
-        border-radius: 9px;
+        width: 30px;
+        height: 30px;
+        border-radius: 50%;
         background: #ffffff;
         color: #0f172a;
-        font-size: 18px;
+        font-size: 17px;
         font-weight: 800;
         display: flex;
         align-items: center;
@@ -736,81 +939,54 @@
     }
 
     .mpd-qty-stepper span {
-        font-size: 15px;
+        font-size: 14.5px;
         font-weight: 800;
         color: #0f172a;
-        min-width: 20px;
+        min-width: 18px;
         text-align: center;
     }
 
-    .mpd-add-to-cart-btn {
-        flex: 1;
+    /* Dual Rounded Pill Buttons: Add to Cart + Buy Now */
+    .mpd-dual-cta-row {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 10px;
+    }
+
+    .mpd-pill-add-btn,
+    .mpd-pill-buy-btn {
         height: 46px;
-        border-radius: 12px;
-        color: #ffffff;
-        font-size: 14.5px;
+        border-radius: 999px;
+        font-size: 14px;
         font-weight: 800;
         display: flex;
         align-items: center;
         justify-content: center;
-        gap: 8px;
+        gap: 6px;
         border: none;
         cursor: pointer;
-        box-shadow: 0 4px 12px rgba(15, 23, 42, 0.14);
         transition: transform 0.15s ease, background 0.2s ease;
     }
 
-    .theme-fertilizer .mpd-add-to-cart-btn {
-        background: var(--farm-emerald);
+    .mpd-pill-add-btn {
+        background: #065f46;
+        color: #ffffff;
+        box-shadow: 0 4px 12px rgba(6, 95, 70, 0.24);
     }
 
-    .theme-kirana .mpd-add-to-cart-btn {
-        background: var(--kirana-orange);
+    .mpd-pill-add-btn.added {
+        background: #16a34a;
     }
 
-    .theme-beauty .mpd-add-to-cart-btn {
-        background: var(--beauty-crimson);
+    .mpd-pill-buy-btn {
+        background: #0f172a;
+        color: #ffffff;
+        box-shadow: 0 4px 12px rgba(15, 23, 42, 0.2);
     }
 
-    .mpd-add-to-cart-btn.added {
-        background: #16a34a !important;
-    }
-
-    /* 3. Compact 3-Column Trust Strip */
-    .mpd-trust-grid {
-        display: grid;
-        grid-template-columns: repeat(3, 1fr);
-        gap: 8px;
-    }
-
-    .mpd-trust-cell {
-        background: #ffffff;
-        border-radius: 14px;
-        padding: 10px 6px;
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-        text-align: center;
-        gap: 6px;
-        box-shadow: 0 2px 8px rgba(15, 23, 42, 0.03);
-    }
-
-    .mpd-trust-icon {
-        width: 32px;
-        height: 32px;
-        border-radius: 50%;
-        background: #ecfdf5;
-        color: #065f46;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-    }
-
-    .mpd-trust-cell span {
-        font-size: 11px;
-        font-weight: 700;
-        color: #374151;
-        line-height: 1.2;
+    .mpd-pill-add-btn:active,
+    .mpd-pill-buy-btn:active {
+        transform: scale(0.96);
     }
 
     /* 4. Product Details & Specs */
@@ -890,7 +1066,6 @@
         flex-shrink: 0;
     }
 
-    /* Inline Review Form */
     .mpd-review-form {
         background: #f8fafc;
         border: 1px solid #e2e8f0;
@@ -944,7 +1119,6 @@
         border: none;
     }
 
-    /* Review Cards Stack (Zero Horizontal Overflow) */
     .mpd-reviews-list {
         display: flex;
         flex-direction: column;
@@ -1046,4 +1220,126 @@
         border-color: #a7f3d0;
         color: #065f46;
     }
+}
+
+/* ============================================================
+   FULL-SCREEN MULTI-IMAGE LIGHTBOX GALLERY (DESKTOP & MOBILE)
+   ============================================================ */
+.mpd-lightbox-backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(15, 23, 42, 0.78);
+    backdrop-filter: blur(6px);
+    -webkit-backdrop-filter: blur(6px);
+    z-index: 2600;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+}
+
+.mpd-lightbox-panel {
+    width: 100%;
+    max-width: 560px;
+    background: #ffffff;
+    border-radius: 24px;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.35);
+}
+
+.mpd-lightbox-header {
+    padding: 14px 18px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    border-bottom: 1px solid #f1f5f9;
+    font-size: 13.5px;
+    font-weight: 800;
+    color: #0f172a;
+}
+
+.mpd-lightbox-close {
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    background: #f1f5f9;
+    color: #0f172a;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.mpd-lightbox-stage {
+    position: relative;
+    height: 340px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+}
+
+.mpd-lightbox-stage img {
+    max-width: 100%;
+    max-height: 100%;
+    object-fit: contain;
+}
+
+.mpd-lb-arrow {
+    position: absolute;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 38px;
+    height: 38px;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.92);
+    border: 1px solid #e2e8f0;
+    color: #0f172a;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 4px 12px rgba(15, 23, 42, 0.12);
+}
+
+.mpd-lb-arrow.left {
+    left: 12px;
+}
+
+.mpd-lb-arrow.right {
+    right: 12px;
+}
+
+.mpd-lightbox-thumbs {
+    display: flex;
+    gap: 8px;
+    padding: 12px 16px 16px;
+    overflow-x: auto;
+    background: #ffffff;
+    border-top: 1px solid #f1f5f9;
+}
+
+.mpd-lb-thumb {
+    width: 56px;
+    height: 56px;
+    min-width: 56px;
+    border-radius: 12px;
+    border: 2px solid #e2e8f0;
+    background: #f8fafc;
+    padding: 4px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+}
+
+.mpd-lb-thumb.active {
+    border-color: #065f46;
+    background: #ffffff;
+}
+
+.mpd-lb-thumb img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
 }
