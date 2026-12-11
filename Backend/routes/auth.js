@@ -15,10 +15,11 @@ const crypto = require('crypto');
 const JWT_SECRET = process.env.JWT_SECRET || "KISAN_SUPERMALL_SECRET_KEY_1020";
 const FRONTEND_URL = (process.env.FRONTEND_URL || "http://localhost:5173").replace(/\/$/, "");
 const MAX_LOGIN_ATTEMPTS = 5;
+const DEFAULT_RETURN_WINDOW_DAYS = 7;
 
 const WEBSITE_LOGO_URL =
     process.env.CLOUDINARY_LOGO_URL ||
-    "https://res.cloudinary.com/demo/image/upload/v1/WebsiteLogo.png";
+    "[https://res.cloudinary.com/demo/image/upload/v1/WebsiteLogo.png](https://res.cloudinary.com/demo/image/upload/v1/WebsiteLogo.png)";
 
 const MILESTONE_REWARDS = [
     {
@@ -47,6 +48,20 @@ const MILESTONE_REWARDS = [
     }
 ];
 
+const RETURN_FLOW_STATUSES = [
+    'Return Requested',
+    'Pickup Delivery Partner',
+    'Refund Initiated',
+    'Refund Successful'
+];
+
+const EXCHANGE_FLOW_STATUSES = [
+    'Exchange Requested',
+    'Pickup Delivery Partner',
+    'Replacement Dispatched',
+    'Exchange Completed'
+];
+
 // Rate Limiter for Login (5 attempts per 15 minutes per IP)
 const loginLimiter = rateLimit({
     windowMs: 15 * 60 * 1000,
@@ -72,41 +87,172 @@ const razorpay = new Razorpay({
 const generateOTP = () => Math.floor(100000 + Math.random() * 900000).toString();
 
 // ==========================================
-// Helper: Sync Arrived Orders, Udhar Unlock & Milestone Coupons
+// Helpers: Delivery Timestamp & 7-Day Window Calculation
+// ==========================================
+const getOrderDeliveredAt = (order) => {
+    if (order?.deliveredAt) {
+        const d = new Date(order.deliveredAt);
+        if (!isNaN(d.getTime())) return d;
+    }
+
+    const createdAt = new Date(order.createdAt);
+    if (order.deliveryType === 'Schedule' && order.scheduledDate && order.scheduledTime) {
+        const target = new Date(`${order.scheduledDate}T${order.scheduledTime}`);
+        if (!isNaN(target.getTime())) return target;
+    }
+
+    const totalDuration = order.deliveryType === 'Fast' ? 25 : 35;
+    return new Date(createdAt.getTime() + totalDuration * 60000);
+};
+
+const getOrderReturnDeadline = (order) => {
+    const deliveredAt = getOrderDeliveredAt(order);
+    let windowDays = DEFAULT_RETURN_WINDOW_DAYS;
+
+    if (typeof order.returnWindowDays === 'number' && !isNaN(order.returnWindowDays)) {
+        windowDays = order.returnWindowDays;
+    } else if (Array.isArray(order.items) && order.items.length > 0) {
+        const itemDays = order.items.map((item) =>
+            typeof item.returnWindowDays === 'number' && !isNaN(item.returnWindowDays)
+                ? item.returnWindowDays
+                : DEFAULT_RETURN_WINDOW_DAYS
+        );
+        windowDays = Math.max(...itemDays);
+    }
+
+    const deadline = new Date(deliveredAt.getTime() + windowDays * 24 * 60 * 60 * 1000);
+    return { deliveredAt, windowDays, deadline };
+};
+
+// ==========================================
+// Helper: Compute & Persist Real-Time Order + Return/Exchange Status in MongoDB
+// ==========================================
+const computeLiveOrderStatus = (order, now = new Date()) => {
+    if (!order) return 'Processing';
+    if (order.status === 'Cancelled') return 'Cancelled';
+
+    // 1. Post-Delivery Return / Exchange Pipeline
+    const reqType = order.returnRequest?.type;
+    if (
+        reqType === 'return' ||
+        RETURN_FLOW_STATUSES.includes(order.status)
+    ) {
+        if (order.status === 'Refund Successful') return 'Refund Successful';
+        const requestedAt = order.returnRequest?.requestedAt
+            ? new Date(order.returnRequest.requestedAt)
+            : now;
+        const elapsedMins = (now - requestedAt) / 60000;
+
+        if (elapsedMins >= 25) return 'Refund Successful';
+        if (elapsedMins >= 15) return 'Refund Initiated';
+        if (elapsedMins >= 5) return 'Pickup Delivery Partner';
+        return 'Return Requested';
+    }
+
+    if (
+        reqType === 'exchange' ||
+        EXCHANGE_FLOW_STATUSES.includes(order.status)
+    ) {
+        if (order.status === 'Exchange Completed') return 'Exchange Completed';
+        const requestedAt = order.returnRequest?.requestedAt
+            ? new Date(order.returnRequest.requestedAt)
+            : now;
+        const elapsedMins = (now - requestedAt) / 60000;
+
+        if (elapsedMins >= 25) return 'Exchange Completed';
+        if (elapsedMins >= 15) return 'Replacement Dispatched';
+        if (elapsedMins >= 5) return 'Pickup Delivery Partner';
+        return 'Exchange Requested';
+    }
+
+    // 2. Standard Delivery Pipeline
+    if (order.status === 'Delivered' || order.status === 'Completed') {
+        return order.status;
+    }
+
+    const createdAt = new Date(order.createdAt);
+    const elapsedMins = (now - createdAt) / 60000;
+
+    if (order.deliveryType === 'Schedule' && order.scheduledDate && order.scheduledTime) {
+        const scheduledTarget = new Date(`${order.scheduledDate}T${order.scheduledTime}`);
+        if (!isNaN(scheduledTarget.getTime())) {
+            const minsToTarget = (scheduledTarget - now) / 60000;
+            if (minsToTarget <= 0) return 'Delivered';
+            if (minsToTarget <= 60) return 'In Transit';
+            return 'Processing';
+        }
+    }
+
+    const totalDuration = order.deliveryType === 'Fast' ? 25 : 35;
+    if (elapsedMins >= totalDuration) return 'Delivered';
+    if (elapsedMins >= 5) return 'In Transit';
+    return 'Processing';
+};
+
+const syncOrderStatusesInDB = async (orders) => {
+    if (!Array.isArray(orders) || orders.length === 0) return orders;
+
+    const now = new Date();
+    const bulkOps = [];
+
+    for (const order of orders) {
+        const nextStatus = computeLiveOrderStatus(order, now);
+        const needsDeliveredTimestamp =
+            (nextStatus === 'Delivered' || nextStatus === 'Completed') && !order.deliveredAt;
+
+        if (nextStatus !== order.status || needsDeliveredTimestamp) {
+            const updateFields = { status: nextStatus };
+            order.status = nextStatus;
+
+            if (needsDeliveredTimestamp) {
+                const resolvedDeliveredAt = getOrderDeliveredAt(order);
+                order.deliveredAt = resolvedDeliveredAt;
+                updateFields.deliveredAt = resolvedDeliveredAt;
+            }
+
+            bulkOps.push({
+                updateOne: {
+                    filter: { _id: order._id },
+                    update: { $set: updateFields }
+                }
+            });
+        }
+    }
+
+    if (bulkOps.length > 0) {
+        try {
+            await Order.bulkWrite(bulkOps);
+        } catch (err) {
+            console.error('Bulk order status sync error:', err);
+        }
+    }
+
+    return orders;
+};
+
+// ==========================================
+// Helper: Sync Arrived Orders, Return/Refund Alerts, Udhar & Milestones
 // ==========================================
 const syncUserNotifications = async (userEmail) => {
     if (!userEmail) return;
     try {
-        const now = new Date();
         const validOrders = await Order.find({
             userEmail,
             status: { $ne: 'Cancelled' }
         }).sort({ createdAt: 1 });
 
-        // 1. Check if any active orders have arrived based on delivery duration
-        for (const order of validOrders) {
-            const createdAt = new Date(order.createdAt);
-            const elapsedMins = (now - createdAt) / 60000;
-            let hasArrived = order.status === 'Delivered' || order.status === 'Completed';
-            let arrivedAt = now;
+        await syncOrderStatusesInDB(validOrders);
 
-            if (!hasArrived) {
-                if (order.deliveryType === 'Schedule' && order.scheduledDate && order.scheduledTime) {
-                    const target = new Date(`${order.scheduledDate}T${order.scheduledTime}`);
-                    if (!isNaN(target.getTime()) && now >= target) {
-                        hasArrived = true;
-                        arrivedAt = target;
-                    }
-                } else {
-                    const totalDuration = order.deliveryType === 'Fast' ? 25 : 35;
-                    if (elapsedMins >= totalDuration) {
-                        hasArrived = true;
-                        arrivedAt = new Date(createdAt.getTime() + totalDuration * 60000);
-                    }
-                }
-            }
+        for (const order of validOrders) {
+            const hasArrived =
+                order.status === 'Delivered' ||
+                order.status === 'Completed' ||
+                RETURN_FLOW_STATUSES.includes(order.status) ||
+                EXCHANGE_FLOW_STATUSES.includes(order.status);
 
             if (hasArrived) {
+                const arrivedAt = getOrderDeliveredAt(order);
+
                 const existingArrived = await Notification.findOne({
                     userEmail,
                     type: 'order_arrived',
@@ -124,11 +270,63 @@ const syncUserNotifications = async (userEmail) => {
                     });
                 }
             }
+
+            if (order.status === 'Refund Initiated' || order.status === 'Refund Successful') {
+                const existingInitiated = await Notification.findOne({
+                    userEmail,
+                    type: 'refund_initiated',
+                    orderId: String(order.orderId)
+                });
+                if (!existingInitiated) {
+                    const amt = order.returnRequest?.refundAmount || order.total;
+                    await Notification.create({
+                        userEmail,
+                        type: 'refund_initiated',
+                        title: 'Refund Initiated',
+                        message: `Pickup completed for Order #${order.orderId}. Refund of ₹${amt} has been initiated.`,
+                        orderId: String(order.orderId)
+                    });
+                }
+            }
+
+            if (order.status === 'Refund Successful') {
+                const existingSuccess = await Notification.findOne({
+                    userEmail,
+                    type: 'refund_successful',
+                    orderId: String(order.orderId)
+                });
+                if (!existingSuccess) {
+                    const amt = order.returnRequest?.refundAmount || order.total;
+                    await Notification.create({
+                        userEmail,
+                        type: 'refund_successful',
+                        title: 'Refund Successful!',
+                        message: `₹${amt} for returned Order #${order.orderId} has been credited successfully.`,
+                        orderId: String(order.orderId)
+                    });
+                }
+            }
+
+            if (order.status === 'Exchange Completed') {
+                const existingExchangeDone = await Notification.findOne({
+                    userEmail,
+                    type: 'exchange_completed',
+                    orderId: String(order.orderId)
+                });
+                if (!existingExchangeDone) {
+                    await Notification.create({
+                        userEmail,
+                        type: 'exchange_completed',
+                        title: 'Exchange Completed!',
+                        message: `Your replacement item for Order #${order.orderId} has been delivered.`,
+                        orderId: String(order.orderId)
+                    });
+                }
+            }
         }
 
         const totalValidOrders = validOrders.length;
 
-        // 2. Check Udhar unlock (> 10 orders)
         if (totalValidOrders > 10) {
             const existingUdhar = await Notification.findOne({
                 userEmail,
@@ -144,7 +342,6 @@ const syncUserNotifications = async (userEmail) => {
             }
         }
 
-        // 3. Check 15, 25, and 50 order milestones
         for (const reward of MILESTONE_REWARDS) {
             if (totalValidOrders >= reward.milestone) {
                 const existingMilestone = await Notification.findOne({
@@ -257,7 +454,7 @@ router.post('/upload-image', async (req, res) => {
         const signaturePayload = `folder=${folder}&timestamp=${timestamp}${apiSecret}`;
         const signature = crypto.createHash('sha1').update(signaturePayload).digest('hex');
 
-        const cloudRes = await fetch(`https://api.cloudinary.com/v1_1/${cloudName}/image/upload`, {
+        const cloudRes = await fetch(`[https://api.cloudinary.com/v1_1/$](https://api.cloudinary.com/v1_1/$){cloudName}/image/upload`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
@@ -334,7 +531,6 @@ router.post('/register', async (req, res) => {
         const user = new User({ name, email, phone, password: hashedPassword });
         await user.save();
 
-        // Issue First-Order Welcome Coupon Card in Notification Center
         await Notification.create({
             userEmail: email,
             type: 'welcome_coupon',
@@ -402,7 +598,6 @@ router.post('/login', loginLimiter, async (req, res) => {
         user.lockUntil = undefined;
         await user.save();
 
-        // Log Sign-In Activity in Notification Center
         await Notification.create({
             userEmail: user.email,
             type: 'login',
@@ -515,7 +710,6 @@ router.put('/notifications/:email/read-all', async (req, res) => {
 
 router.delete('/notifications/:email', async (req, res) => {
     try {
-        // Keep reward coupon cards intact while clearing activity logs
         await Notification.deleteMany({
             userEmail: req.params.email,
             type: { $nin: ['welcome_coupon', 'milestone_coupon'] }
@@ -577,7 +771,7 @@ router.post('/razorpay/verify-payment', async (req, res) => {
 });
 
 // ==========================================
-// Orders Route
+// Orders & Return / Exchange Routes
 // ==========================================
 router.post('/orders', async (req, res) => {
     try {
@@ -594,7 +788,8 @@ router.post('/orders', async (req, res) => {
             deliveryAddress,
             paymentMethod,
             razorpayPaymentId,
-            codConfirmed
+            codConfirmed,
+            returnWindowDays
         } = req.body;
 
         if (razorpayPaymentId) {
@@ -608,13 +803,24 @@ router.post('/orders', async (req, res) => {
             return res.status(200).json({ message: 'Order already recorded', order: existingOrder });
         }
 
+        const normalizedItems = (items || []).map((item) => ({
+            ...item,
+            returnPolicy: item.returnPolicy || 'both',
+            returnWindowDays:
+                typeof item.returnWindowDays === 'number'
+                    ? item.returnWindowDays
+                    : DEFAULT_RETURN_WINDOW_DAYS
+        }));
+
         const newOrder = new Order({
             userEmail,
             orderId,
-            items,
+            items: normalizedItems,
             total,
             deliveryEstimate,
             status: 'Processing',
+            returnWindowDays:
+                typeof returnWindowDays === 'number' ? returnWindowDays : null,
             deliveryType,
             deliveryFee,
             scheduledDate,
@@ -626,21 +832,19 @@ router.post('/orders', async (req, res) => {
         });
         await newOrder.save();
 
-        // Log Order Placed Notification with Order ID
         await Notification.create({
             userEmail,
             type: 'order_placed',
             title: 'Order Placed Successfully',
-            message: `Order #${orderId} for ₹${total} (${items.length} ${items.length === 1 ? 'item' : 'items'}) has been confirmed.`,
+            message: `Order #${orderId} for ₹${total} (${normalizedItems.length} ${normalizedItems.length === 1 ? 'item' : 'items'}) has been confirmed.`,
             orderId: String(orderId)
         });
 
-        // Check & trigger Udhar unlock (>10 orders) + 15/25/50 order milestone coupon cards
         await syncUserNotifications(userEmail);
 
         const trackUrl = `${FRONTEND_URL}/track/${orderId}`;
 
-        const itemsHtml = items.map(item => `
+        const itemsHtml = normalizedItems.map(item => `
             <tr>
                 <td style="padding: 12px 0; border-bottom: 1px solid #e2e8f0; text-align: left;">
                     <span style="font-weight: 700; color: #0f172a; font-size: 15px;">${item.name}</span><br/>
@@ -730,9 +934,143 @@ router.post('/orders', async (req, res) => {
     }
 });
 
+// Initiate Return or Exchange on a Delivered Order (Enforces 7-Day / Custom Order Window)
+router.post('/orders/:orderId/return-exchange', async (req, res) => {
+    try {
+        const { orderId } = req.params;
+        const { type, reason, note = '', itemIds = [] } = req.body;
+
+        if (type !== 'return' && type !== 'exchange') {
+            return res.status(400).json({ message: 'Invalid request type. Must be return or exchange.' });
+        }
+        if (!reason || !String(reason).trim()) {
+            return res.status(400).json({ message: 'Please select a reason.' });
+        }
+
+        const order = await Order.findOne({ orderId: String(orderId) });
+        if (!order) {
+            return res.status(404).json({ message: 'Order not found' });
+        }
+
+        await syncOrderStatusesInDB([order]);
+
+        if (order.status !== 'Delivered' && order.status !== 'Completed') {
+            return res.status(400).json({
+                message: 'Return or exchange can only be requested after delivery.'
+            });
+        }
+
+        // Enforce 7-day (or Admin-overridden) return/exchange window
+        const { windowDays, deadline } = getOrderReturnDeadline(order);
+        if (windowDays <= 0 || new Date() > deadline) {
+            return res.status(400).json({
+                message:
+                    windowDays <= 0
+                        ? 'This order is marked non-returnable.'
+                        : `The ${windowDays}-day return/exchange window expired on ${deadline.toLocaleDateString('en-IN')}.`
+            });
+        }
+
+        const selectedItems =
+            Array.isArray(itemIds) && itemIds.length > 0
+                ? order.items.filter((i) => itemIds.includes(i.id))
+                : order.items;
+
+        const refundAmount =
+            type === 'return'
+                ? selectedItems.reduce((sum, item) => sum + item.price * item.quantity, 0) ||
+                  order.total
+                : 0;
+
+        const nextStatus = type === 'exchange' ? 'Exchange Requested' : 'Return Requested';
+
+        order.status = nextStatus;
+        order.returnRequest = {
+            type,
+            reason: String(reason).trim(),
+            note: String(note).trim(),
+            itemIds: selectedItems.map((i) => i.id),
+            refundAmount,
+            requestedAt: new Date()
+        };
+
+        await order.save();
+
+        await Notification.create({
+            userEmail: order.userEmail,
+            type: type === 'exchange' ? 'exchange_requested' : 'return_requested',
+            title: type === 'exchange' ? 'Exchange Request Submitted' : 'Return Request Submitted',
+            message:
+                type === 'exchange'
+                    ? `Exchange requested for Order #${orderId} (${reason}). Pickup partner will be assigned shortly.`
+                    : `Return requested for Order #${orderId} (${reason}). Refund of ₹${refundAmount} will process after pickup.`,
+            orderId: String(orderId)
+        });
+
+        res.status(200).json({
+            message:
+                type === 'exchange'
+                    ? 'Exchange request submitted successfully!'
+                    : 'Return request submitted successfully!',
+            order
+        });
+    } catch (err) {
+        console.error('Return/Exchange Error:', err);
+        res.status(500).json({ message: 'Server error submitting request' });
+    }
+});
+
+// Admin Panel Endpoint: Override returnWindowDays, status, deliveryEstimate, notes, or item policies on any order
+router.put('/orders/:orderId/admin-update', async (req, res) => {
+    try {
+        const { orderId } = req.params;
+        const {
+            returnWindowDays,
+            status,
+            deliveryEstimate,
+            adminNotes,
+            items
+        } = req.body;
+
+        const order = await Order.findOne({ orderId: String(orderId) });
+        if (!order) {
+            return res.status(404).json({ message: 'Order not found' });
+        }
+
+        if (returnWindowDays !== undefined) {
+            order.returnWindowDays =
+                returnWindowDays === null || returnWindowDays === ''
+                    ? null
+                    : Number(returnWindowDays);
+        }
+        if (typeof status === 'string' && status.trim()) {
+            order.status = status.trim();
+            if ((status === 'Delivered' || status === 'Completed') && !order.deliveredAt) {
+                order.deliveredAt = new Date();
+            }
+        }
+        if (typeof deliveryEstimate === 'string') {
+            order.deliveryEstimate = deliveryEstimate;
+        }
+        if (typeof adminNotes === 'string') {
+            order.adminNotes = adminNotes;
+        }
+        if (Array.isArray(items) && items.length > 0) {
+            order.items = items;
+        }
+
+        await order.save();
+        res.status(200).json({ message: 'Order updated by admin', order });
+    } catch (err) {
+        console.error('Admin Order Update Error:', err);
+        res.status(500).json({ message: 'Server error updating order' });
+    }
+});
+
 router.get('/orders/:email', async (req, res) => {
     try {
         const orders = await Order.find({ userEmail: req.params.email }).sort({ createdAt: -1 });
+        await syncOrderStatusesInDB(orders);
         res.json({ orders });
     } catch (err) {
         res.status(500).json({ message: 'Server error fetching orders' });
@@ -759,6 +1097,7 @@ router.get('/orders/track/:orderId', async (req, res) => {
     try {
         const order = await Order.findOne({ orderId: String(req.params.orderId) });
         if (!order) return res.status(404).json({ message: 'Order not found' });
+        await syncOrderStatusesInDB([order]);
         res.json({ order });
     } catch (err) {
         res.status(500).json({ message: 'Server error tracking order' });

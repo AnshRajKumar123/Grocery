@@ -10,12 +10,82 @@ import {
     AlertTriangle,
     FileText,
     RotateCcw,
+    RefreshCw,
     Clock,
     ChevronDown,
     ChevronUp
 } from "lucide-react";
 import { apiService } from "../services/api";
+import ReturnExchangeModal, {
+    getOrderReturnCapability,
+    getOrderReturnWindowStatus
+} from "./ReturnExchangeModal";
 import "../styles/OrderHistoryPage.css";
+
+const RETURN_EXCHANGE_STATUSES = [
+    "Return Requested",
+    "Exchange Requested",
+    "Pickup Delivery Partner",
+    "Refund Initiated",
+    "Refund Successful",
+    "Replacement Dispatched",
+    "Exchange Completed"
+];
+
+function getLiveOrderStatus(order, now = new Date()) {
+    if (!order || order.status === "Cancelled") return "Cancelled";
+
+    const reqType = order.returnRequest?.type;
+    if (reqType === "return" || ["Return Requested", "Refund Initiated", "Refund Successful"].includes(order.status)) {
+        if (order.status === "Refund Successful") return "Refund Successful";
+        const requestedAt = order.returnRequest?.requestedAt ? new Date(order.returnRequest.requestedAt) : now;
+        const mins = (now - requestedAt) / 60000;
+        if (mins >= 25) return "Refund Successful";
+        if (mins >= 15) return "Refund Initiated";
+        if (mins >= 5) return "Pickup Delivery Partner";
+        return "Return Requested";
+    }
+
+    if (reqType === "exchange" || ["Exchange Requested", "Replacement Dispatched", "Exchange Completed"].includes(order.status)) {
+        if (order.status === "Exchange Completed") return "Exchange Completed";
+        const requestedAt = order.returnRequest?.requestedAt ? new Date(order.returnRequest.requestedAt) : now;
+        const mins = (now - requestedAt) / 60000;
+        if (mins >= 25) return "Exchange Completed";
+        if (mins >= 15) return "Replacement Dispatched";
+        if (mins >= 5) return "Pickup Delivery Partner";
+        return "Exchange Requested";
+    }
+
+    if (order.status === "Pickup Delivery Partner") {
+        const requestedAt = order.returnRequest?.requestedAt ? new Date(order.returnRequest.requestedAt) : now;
+        const mins = (now - requestedAt) / 60000;
+        if (mins >= 25) return reqType === "exchange" ? "Exchange Completed" : "Refund Successful";
+        if (mins >= 15) return reqType === "exchange" ? "Replacement Dispatched" : "Refund Initiated";
+        return "Pickup Delivery Partner";
+    }
+
+    if (order.status === "Completed" || order.status === "Delivered") {
+        return order.status;
+    }
+
+    const createdAt = new Date(order.createdAt);
+    const elapsedMins = (now - createdAt) / 60000;
+
+    if (order.deliveryType === "Schedule" && order.scheduledDate && order.scheduledTime) {
+        const scheduledTarget = new Date(`${order.scheduledDate}T${order.scheduledTime}`);
+        if (!isNaN(scheduledTarget.getTime())) {
+            const minsToTarget = (scheduledTarget - now) / 60000;
+            if (minsToTarget <= 0) return "Delivered";
+            if (minsToTarget <= 60) return "In Transit";
+            return "Processing";
+        }
+    }
+
+    const totalDuration = order.deliveryType === "Fast" ? 25 : 35;
+    if (elapsedMins >= totalDuration) return "Delivered";
+    if (elapsedMins >= 5) return "In Transit";
+    return "Processing";
+}
 
 export default function OrderHistoryPage({ onBack, user, onAddToCart, onViewReceipt }) {
     const navigate = useNavigate();
@@ -25,20 +95,30 @@ export default function OrderHistoryPage({ onBack, user, onAddToCart, onViewRece
 
     const [cancelOrderId, setCancelOrderId] = useState(null);
     const [cancelReason, setCancelReason] = useState("Changed my mind");
+    const [returnExchangeOrder, setReturnExchangeOrder] = useState(null);
 
     // Mobile-only UI state
     const [mobileFilter, setMobileFilter] = useState("all");
     const [expandedOrders, setExpandedOrders] = useState({});
 
     useEffect(() => {
-        if (user) fetchRealOrders();
+        if (user?.email) fetchRealOrders(false);
         else setIsLoading(false);
-    }, [user]);
+    }, [user?.email]);
 
-    const fetchRealOrders = async () => {
+    const fetchRealOrders = async (forceRefresh = false) => {
         try {
-            const response = await apiService.getOrders(user.email);
-            if (response.ok) setOrders(response.data.orders);
+            const response = await apiService.getOrders(user.email, {
+                forceRefresh,
+                onBackgroundUpdate: (freshRes) => {
+                    if (freshRes?.ok && Array.isArray(freshRes.data?.orders)) {
+                        setOrders(freshRes.data.orders);
+                    }
+                }
+            });
+            if (response.ok) {
+                setOrders(response.data.orders || []);
+            }
         } catch (error) {
             console.error("Failed to fetch orders");
         } finally {
@@ -57,7 +137,7 @@ export default function OrderHistoryPage({ onBack, user, onAddToCart, onViewRece
             if (response.ok) {
                 alert("Order cancelled successfully.");
                 setCancelOrderId(null);
-                fetchRealOrders();
+                fetchRealOrders(true);
             } else {
                 alert(response.data.message || "Failed to cancel order.");
             }
@@ -73,7 +153,7 @@ export default function OrderHistoryPage({ onBack, user, onAddToCart, onViewRece
         alert("Items added to your cart for reorder!");
     };
 
-    const handleViewInvoiceClick = (order) => {
+    const handleViewInvoiceClick = (order, displayStatus) => {
         const date = new Date(order.createdAt);
         const dateFormatted = `${date.getDate()} ${date.toLocaleString("default", { month: "short" })} ${date.getFullYear()} · ${date.getHours()}:${String(date.getMinutes()).padStart(2, "0")}`;
 
@@ -81,7 +161,7 @@ export default function OrderHistoryPage({ onBack, user, onAddToCart, onViewRece
             id: order.orderId,
             totalAmount: order.total,
             dateFormatted,
-            status: order.status,
+            status: displayStatus,
             customerName: user?.name || "Customer",
             paymentMethod: order.paymentMethod || "Card / UPI (Fast Dispatch)",
             paymentLast4: order.paymentMethod === "Cash on Delivery" ? "" : "8237"
@@ -92,21 +172,39 @@ export default function OrderHistoryPage({ onBack, user, onAddToCart, onViewRece
         setExpandedOrders((prev) => ({ ...prev, [id]: !prev[id] }));
     };
 
+    const ordersWithSyncedStatus = useMemo(() => {
+        const now = new Date();
+        return orders.map((order) => ({
+            ...order,
+            displayStatus: getLiveOrderStatus(order, now)
+        }));
+    }, [orders]);
+
     const filteredMobileOrders = useMemo(() => {
-        if (mobileFilter === "all") return orders;
+        if (mobileFilter === "all") return ordersWithSyncedStatus;
         if (mobileFilter === "active") {
-            return orders.filter(
-                (o) => o.status === "Processing" || o.status === "In Transit" || o.status === "Confirmed"
+            return ordersWithSyncedStatus.filter(
+                (o) =>
+                    o.displayStatus === "Processing" ||
+                    o.displayStatus === "In Transit" ||
+                    o.displayStatus === "Confirmed"
             );
         }
         if (mobileFilter === "delivered") {
-            return orders.filter((o) => o.status === "Completed" || o.status === "Delivered");
+            return ordersWithSyncedStatus.filter(
+                (o) => o.displayStatus === "Completed" || o.displayStatus === "Delivered"
+            );
+        }
+        if (mobileFilter === "returns") {
+            return ordersWithSyncedStatus.filter((o) =>
+                RETURN_EXCHANGE_STATUSES.includes(o.displayStatus)
+            );
         }
         if (mobileFilter === "cancelled") {
-            return orders.filter((o) => o.status === "Cancelled");
+            return ordersWithSyncedStatus.filter((o) => o.displayStatus === "Cancelled");
         }
-        return orders;
-    }, [orders, mobileFilter]);
+        return ordersWithSyncedStatus;
+    }, [ordersWithSyncedStatus, mobileFilter]);
 
     const cancelReasonOptions = [
         "Changed my mind",
@@ -127,7 +225,7 @@ export default function OrderHistoryPage({ onBack, user, onAddToCart, onViewRece
     return (
         <div className="orders-page-container">
             {/* ============================================================
-                DESKTOP VIEW (100% UNTOUCHED)
+                DESKTOP VIEW (100% UNTOUCHED + 7-DAY RETURN/EXCHANGE WINDOW)
                ============================================================ */}
             <div className="desktop-orders-view">
                 <div className="orders-header-row">
@@ -155,7 +253,7 @@ export default function OrderHistoryPage({ onBack, user, onAddToCart, onViewRece
                             ></div>
                         ))}
                     </div>
-                ) : orders.length === 0 ? (
+                ) : ordersWithSyncedStatus.length === 0 ? (
                     <div className="orders-empty-state">
                         <Package size={48} color="#94a3b8" style={{ marginBottom: 16 }} />
                         <h3>No Orders Found</h3>
@@ -164,100 +262,174 @@ export default function OrderHistoryPage({ onBack, user, onAddToCart, onViewRece
                 ) : (
                     <div className="orders-content-grid">
                         <div className="order-list-container">
-                            {orders.map((order) => (
-                                <div key={order._id} className="order-history-card">
-                                    <div className="order-card-header">
-                                        <div className="order-meta">
-                                            <strong>Order #{order.orderId}</strong>
-                                            <span className="order-date">
-                                                {new Date(order.createdAt).toLocaleDateString()}
+                            {ordersWithSyncedStatus.map((order) => {
+                                const statusText = order.displayStatus;
+                                const isDelivered =
+                                    statusText === "Completed" || statusText === "Delivered";
+                                const isInReturnFlow = RETURN_EXCHANGE_STATUSES.includes(statusText);
+                                const capability = getOrderReturnCapability(order);
+                                const windowStatus = getOrderReturnWindowStatus(order);
+
+                                return (
+                                    <div key={order._id} className="order-history-card">
+                                        <div className="order-card-header">
+                                            <div className="order-meta">
+                                                <strong>Order #{order.orderId}</strong>
+                                                <span className="order-date">
+                                                    {new Date(order.createdAt).toLocaleDateString()}
+                                                </span>
+                                            </div>
+                                            <span
+                                                className={`order-status-badge ${statusText
+                                                    .toLowerCase()
+                                                    .replace(/\s+/g, "-")}`}
+                                            >
+                                                {statusText}
                                             </span>
                                         </div>
-                                        <span
-                                            className={`order-status-badge ${order.status
-                                                .toLowerCase()
-                                                .replace(" ", "-")}`}
-                                        >
-                                            {order.status}
-                                        </span>
-                                    </div>
 
-                                    <div className="order-card-body">
-                                        <div className="order-itemized-list">
-                                            {order.items.map((item, i) => (
-                                                <div key={i} className="order-item-row">
-                                                    <div className="order-item-img-box">
-                                                        <img
-                                                            src={
-                                                                item.image ||
-                                                                "https://images.unsplash.com/photo-1542838132-92c53300491e?w=100"
-                                                            }
-                                                            alt={item.name}
-                                                        />
+                                        <div className="order-card-body">
+                                            <div className="order-itemized-list">
+                                                {order.items.map((item, i) => (
+                                                    <div key={i} className="order-item-row">
+                                                        <div className="order-item-img-box">
+                                                            <img
+                                                                src={
+                                                                    item.image ||
+                                                                    "[https://images.unsplash.com/photo-1542838132-92c53300491e?w=100](https://images.unsplash.com/photo-1542838132-92c53300491e?w=100)"
+                                                                }
+                                                                alt={item.name}
+                                                            />
+                                                        </div>
+                                                        <div className="order-item-details">
+                                                            <h5>{item.name}</h5>
+                                                            <span>
+                                                                Qty: {item.quantity} × ₹{item.price}
+                                                            </span>
+                                                        </div>
+                                                        <strong className="order-item-total">
+                                                            ₹{item.price * item.quantity}
+                                                        </strong>
                                                     </div>
-                                                    <div className="order-item-details">
-                                                        <h5>{item.name}</h5>
-                                                        <span>
-                                                            Qty: {item.quantity} × ₹{item.price}
-                                                        </span>
-                                                    </div>
-                                                    <strong className="order-item-total">
-                                                        ₹{item.price * item.quantity}
-                                                    </strong>
-                                                </div>
-                                            ))}
+                                                ))}
+                                            </div>
+
+                                            <div className="order-summary-totals">
+                                                <p className="delivery-est">
+                                                    {isInReturnFlow
+                                                        ? `${statusText} · Reason: ${order.returnRequest?.reason || "Requested"}`
+                                                        : isDelivered
+                                                        ? windowStatus.isExpired
+                                                            ? `Delivered · ${windowStatus.windowDays}-day return window closed`
+                                                            : `Delivered · ${capability.buttonLabel} open (${windowStatus.daysLeft}d left)`
+                                                        : `Est. Delivery: ${
+                                                              order.deliveryEstimate || "Processing"
+                                                          }`}
+                                                </p>
+                                                <strong>Total Paid: ₹{order.total}</strong>
+                                            </div>
                                         </div>
 
-                                        <div className="order-summary-totals">
-                                            <p className="delivery-est">
-                                                Est. Delivery: {order.deliveryEstimate || "Processing"}
-                                            </p>
-                                            <strong>Total Paid: ₹{order.total}</strong>
-                                        </div>
-                                    </div>
-
-                                    <div className="order-card-footer">
-                                        <button
-                                            className="btn-view-receipt"
-                                            onClick={() => handleViewInvoiceClick(order)}
-                                        >
-                                            View Invoice
-                                        </button>
-
-                                        {order.status === "Processing" || order.status === "In Transit" ? (
-                                            <div
-                                                style={{
-                                                    display: "flex",
-                                                    gap: "10px",
-                                                    marginLeft: "auto"
-                                                }}
+                                        <div className="order-card-footer">
+                                            <button
+                                                className="btn-view-receipt"
+                                                onClick={() =>
+                                                    handleViewInvoiceClick(order, statusText)
+                                                }
                                             >
-                                                <button
-                                                    className="btn-cancel-order"
-                                                    onClick={() => setCancelOrderId(order.orderId)}
-                                                >
-                                                    <XCircle size={16} /> Cancel Order
-                                                </button>
+                                                View Invoice
+                                            </button>
 
+                                            {statusText === "Processing" ||
+                                            statusText === "In Transit" ||
+                                            statusText === "Confirmed" ? (
+                                                <div
+                                                    style={{
+                                                        display: "flex",
+                                                        gap: "10px",
+                                                        marginLeft: "auto"
+                                                    }}
+                                                >
+                                                    <button
+                                                        className="btn-cancel-order"
+                                                        onClick={() =>
+                                                            setCancelOrderId(order.orderId)
+                                                        }
+                                                    >
+                                                        <XCircle size={16} /> Cancel Order
+                                                    </button>
+
+                                                    <button
+                                                        className="btn-track-package"
+                                                        onClick={() =>
+                                                            navigate(`/track/${order.orderId}`)
+                                                        }
+                                                    >
+                                                        <Truck size={16} /> Track Package
+                                                    </button>
+                                                </div>
+                                            ) : isInReturnFlow ? (
                                                 <button
                                                     className="btn-track-package"
-                                                    onClick={() => navigate(`/track/${order.orderId}`)}
+                                                    style={{ marginLeft: "auto" }}
+                                                    onClick={() =>
+                                                        navigate(`/track/${order.orderId}`)
+                                                    }
                                                 >
-                                                    <Truck size={16} /> Track Package
+                                                    <Truck size={16} /> Track{" "}
+                                                    {order.returnRequest?.type === "exchange"
+                                                        ? "Exchange"
+                                                        : "Return"}
                                                 </button>
-                                            </div>
-                                        ) : order.status === "Completed" ||
-                                          order.status === "Delivered" ? (
-                                            <button
-                                                className="btn-reorder"
-                                                onClick={() => handleReorder(order.items)}
-                                            >
-                                                Reorder Items <ArrowRight size={14} />
-                                            </button>
-                                        ) : null}
+                                            ) : isDelivered ? (
+                                                <div
+                                                    style={{
+                                                        display: "flex",
+                                                        gap: "10px",
+                                                        marginLeft: "auto"
+                                                    }}
+                                                >
+                                                    {!windowStatus.isExpired ? (
+                                                        <button
+                                                            className="btn-return-exchange"
+                                                            onClick={() =>
+                                                                setReturnExchangeOrder(order)
+                                                            }
+                                                        >
+                                                            <RefreshCw size={15} />{" "}
+                                                            {capability.buttonLabel} (
+                                                            {windowStatus.daysLeft}d left)
+                                                        </button>
+                                                    ) : (
+                                                        <span
+                                                            style={{
+                                                                display: "inline-flex",
+                                                                alignItems: "center",
+                                                                padding: "8px 12px",
+                                                                borderRadius: 8,
+                                                                background: "#f1f5f9",
+                                                                color: "#64748b",
+                                                                fontSize: 12,
+                                                                fontWeight: 700
+                                                            }}
+                                                        >
+                                                            Return Window Closed
+                                                        </span>
+                                                    )}
+
+                                                    <button
+                                                        className="btn-reorder"
+                                                        style={{ marginLeft: 0 }}
+                                                        onClick={() => handleReorder(order.items)}
+                                                    >
+                                                        Reorder Items <ArrowRight size={14} />
+                                                    </button>
+                                                </div>
+                                            ) : null}
+                                        </div>
                                     </div>
-                                </div>
-                            ))}
+                                );
+                            })}
                         </div>
                     </div>
                 )}
@@ -267,7 +439,6 @@ export default function OrderHistoryPage({ onBack, user, onAddToCart, onViewRece
                 MOBILE VIEW (ONLY <= 768px)
                ============================================================ */}
             <div className="mobile-orders-view">
-                {/* Mobile Header */}
                 <div className="mo-topbar">
                     <button type="button" onClick={onBack} className="mo-back-btn">
                         <ChevronLeft size={22} strokeWidth={2.4} />
@@ -275,18 +446,19 @@ export default function OrderHistoryPage({ onBack, user, onAddToCart, onViewRece
                     </button>
                     {user && !isLoading && (
                         <span className="mo-count-pill">
-                            {orders.length} {orders.length === 1 ? "Order" : "Orders"}
+                            {ordersWithSyncedStatus.length}{" "}
+                            {ordersWithSyncedStatus.length === 1 ? "Order" : "Orders"}
                         </span>
                     )}
                 </div>
 
-                {/* Filter Pills */}
-                {user && orders.length > 0 && (
+                {user && ordersWithSyncedStatus.length > 0 && (
                     <div className="mo-filter-tabs" role="tablist">
                         {[
                             { id: "all", label: "All" },
                             { id: "active", label: "Active" },
                             { id: "delivered", label: "Delivered" },
+                            { id: "returns", label: "Returns" },
                             { id: "cancelled", label: "Cancelled" }
                         ].map((tab) => (
                             <button
@@ -325,12 +497,12 @@ export default function OrderHistoryPage({ onBack, user, onAddToCart, onViewRece
                             <Package size={32} color="#065f46" />
                         </div>
                         <h3>
-                            {orders.length === 0
+                            {ordersWithSyncedStatus.length === 0
                                 ? "No Orders Yet"
                                 : `No ${mobileFilter} orders`}
                         </h3>
                         <p>
-                            {orders.length === 0
+                            {ordersWithSyncedStatus.length === 0
                                 ? "Your placed orders and live delivery status will appear here."
                                 : "Try switching to another filter tab above."}
                         </p>
@@ -338,13 +510,17 @@ export default function OrderHistoryPage({ onBack, user, onAddToCart, onViewRece
                 ) : (
                     <div className="mo-cards-stack">
                         {filteredMobileOrders.map((order) => {
+                            const statusText = order.displayStatus;
                             const isActiveOrder =
-                                order.status === "Processing" ||
-                                order.status === "In Transit" ||
-                                order.status === "Confirmed";
+                                statusText === "Processing" ||
+                                statusText === "In Transit" ||
+                                statusText === "Confirmed";
                             const isCompletedOrder =
-                                order.status === "Completed" || order.status === "Delivered";
-                            const statusClass = order.status.toLowerCase().replace(/\s+/g, "-");
+                                statusText === "Completed" || statusText === "Delivered";
+                            const isInReturnFlow = RETURN_EXCHANGE_STATUSES.includes(statusText);
+                            const statusClass = statusText.toLowerCase().replace(/\s+/g, "-");
+                            const capability = getOrderReturnCapability(order);
+                            const windowStatus = getOrderReturnWindowStatus(order);
 
                             const isExpanded = !!expandedOrders[order._id];
                             const hasMoreItems = order.items.length > 3;
@@ -355,25 +531,23 @@ export default function OrderHistoryPage({ onBack, user, onAddToCart, onViewRece
 
                             return (
                                 <article key={order._id} className="mo-order-card">
-                                    {/* Top Meta Row */}
                                     <div className="mo-card-top">
                                         <div className="mo-order-id-block">
                                             <strong>#{order.orderId}</strong>
                                             <span>{formatMobileDate(order.createdAt)}</span>
                                         </div>
                                         <span className={`mo-status-pill ${statusClass}`}>
-                                            {order.status}
+                                            {statusText}
                                         </span>
                                     </div>
 
-                                    {/* Compact Item Rows */}
                                     <div className="mo-items-list">
                                         {visibleItems.map((item, idx) => (
                                             <div key={idx} className="mo-item-row">
                                                 <img
                                                     src={
                                                         item.image ||
-                                                        "https://images.unsplash.com/photo-1542838132-92c53300491e?w=100"
+                                                        "[https://images.unsplash.com/photo-1542838132-92c53300491e?w=100](https://images.unsplash.com/photo-1542838132-92c53300491e?w=100)"
                                                     }
                                                     alt={item.name}
                                                     className="mo-item-thumb"
@@ -413,11 +587,18 @@ export default function OrderHistoryPage({ onBack, user, onAddToCart, onViewRece
                                         )}
                                     </div>
 
-                                    {/* Delivery & Total Strip */}
                                     <div className="mo-summary-strip">
                                         <div className="mo-delivery-info">
                                             <Clock size={13} />
-                                            <span>{order.deliveryEstimate || "Processing"}</span>
+                                            <span>
+                                                {isInReturnFlow
+                                                    ? statusText
+                                                    : isCompletedOrder
+                                                    ? windowStatus.isExpired
+                                                        ? "Return window closed"
+                                                        : `${windowStatus.daysLeft}d left to return/exchange`
+                                                    : order.deliveryEstimate || "Processing"}
+                                            </span>
                                         </div>
                                         <div className="mo-total-paid">
                                             <small>Total</small>
@@ -425,12 +606,14 @@ export default function OrderHistoryPage({ onBack, user, onAddToCart, onViewRece
                                         </div>
                                     </div>
 
-                                    {/* Compact Single-Row Action Bar */}
+                                    {/* Single-Row Action Bar */}
                                     <div className="mo-actions-row">
                                         <button
                                             type="button"
                                             className="mo-btn mo-btn-invoice"
-                                            onClick={() => handleViewInvoiceClick(order)}
+                                            onClick={() =>
+                                                handleViewInvoiceClick(order, statusText)
+                                            }
                                         >
                                             <FileText size={14} />
                                             <span>Invoice</span>
@@ -459,15 +642,45 @@ export default function OrderHistoryPage({ onBack, user, onAddToCart, onViewRece
                                             </>
                                         )}
 
-                                        {isCompletedOrder && (
+                                        {isInReturnFlow && (
                                             <button
                                                 type="button"
-                                                className="mo-btn mo-btn-reorder"
-                                                onClick={() => handleReorder(order.items)}
+                                                className="mo-btn mo-btn-track"
+                                                onClick={() => navigate(`/track/${order.orderId}`)}
                                             >
-                                                <RotateCcw size={14} />
-                                                <span>Reorder</span>
+                                                <Truck size={14} />
+                                                <span>
+                                                    Track{" "}
+                                                    {order.returnRequest?.type === "exchange"
+                                                        ? "Exchange"
+                                                        : "Return"}
+                                                </span>
                                             </button>
+                                        )}
+
+                                        {isCompletedOrder && (
+                                            <>
+                                                {!windowStatus.isExpired && (
+                                                    <button
+                                                        type="button"
+                                                        className="mo-btn mo-btn-return"
+                                                        onClick={() =>
+                                                            setReturnExchangeOrder(order)
+                                                        }
+                                                    >
+                                                        <RefreshCw size={13} />
+                                                        <span>{capability.buttonLabel}</span>
+                                                    </button>
+                                                )}
+                                                <button
+                                                    type="button"
+                                                    className="mo-btn mo-btn-reorder"
+                                                    onClick={() => handleReorder(order.items)}
+                                                >
+                                                    <RotateCcw size={13} />
+                                                    <span>Reorder</span>
+                                                </button>
+                                            </>
                                         )}
                                     </div>
                                 </article>
@@ -477,7 +690,21 @@ export default function OrderHistoryPage({ onBack, user, onAddToCart, onViewRece
                 )}
             </div>
 
-            {/* Cancellation Popup Modal (Shared, Styled as Bottom Sheet on Mobile) */}
+            {/* Return / Exchange Popup Modal */}
+            {returnExchangeOrder && (
+                <ReturnExchangeModal
+                    order={returnExchangeOrder}
+                    onClose={() => setReturnExchangeOrder(null)}
+                    onSuccess={(updatedOrder) => {
+                        const targetId = updatedOrder?.orderId || returnExchangeOrder.orderId;
+                        setReturnExchangeOrder(null);
+                        fetchRealOrders(true);
+                        navigate(`/track/${targetId}`);
+                    }}
+                />
+            )}
+
+            {/* Cancellation Popup Modal */}
             {cancelOrderId && (
                 <div className="cancel-modal-backdrop" onClick={() => setCancelOrderId(null)}>
                     <div className="cancel-modal-card" onClick={(e) => e.stopPropagation()}>

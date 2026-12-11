@@ -1484,3 +1484,63 @@
         font-size: 13px;
     }
 }
+
+/* Return / Exchange Buttons & Status Badges */
+.btn-return-exchange {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    background: #fffbeb;
+    color: #b45309;
+    border: 1.5px solid #fde68a;
+    padding: 8px 14px;
+    border-radius: 8px;
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.btn-return-exchange:hover {
+    background: #fef3c7;
+}
+
+.order-status-badge.return-requested,
+.order-status-badge.exchange-requested,
+.mo-status-pill.return-requested,
+.mo-status-pill.exchange-requested,
+.mp-status-pill.return-requested,
+.mp-status-pill.exchange-requested {
+    background: #fef3c7;
+    color: #b45309;
+}
+
+.order-status-badge.pickup-delivery-partner,
+.order-status-badge.refund-initiated,
+.order-status-badge.replacement-dispatched,
+.mo-status-pill.pickup-delivery-partner,
+.mo-status-pill.refund-initiated,
+.mo-status-pill.replacement-dispatched,
+.mp-status-pill.pickup-delivery-partner,
+.mp-status-pill.refund-initiated,
+.mp-status-pill.replacement-dispatched {
+    background: #e0e7ff;
+    color: #4338ca;
+}
+
+.order-status-badge.refund-successful,
+.order-status-badge.exchange-completed,
+.mo-status-pill.refund-successful,
+.mo-status-pill.exchange-completed,
+.mp-status-pill.refund-successful,
+.mp-status-pill.exchange-completed {
+    background: #dcfce7;
+    color: #15803d;
+}
+
+.mo-btn-return,
+.mp-ord-btn.return {
+    flex: 1.25;
+    background: #fffbeb;
+    border: 1px solid #fde68a;
+    color: #b45309;
+}

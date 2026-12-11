@@ -1,25 +1,61 @@
 const mongoose = require('mongoose');
 
-const orderSchema = new mongoose.Schema({
-    userEmail: { type: String, required: true },
+const OrderSchema = new mongoose.Schema({
+    userEmail: { type: String, required: true, index: true },
     orderId: { type: String, required: true, unique: true },
-    items: Array,
-    total: Number,
-    status: { type: String, default: 'Processing' }, 
-    deliveryEstimate: String,
+    items: [
+        {
+            id: String,
+            name: String,
+            quantity: Number,
+            price: Number,
+            image: String,
+            returnPolicy: { type: String, default: 'both' }
+        }
+    ],
+    total: { type: Number, required: true },
+    deliveryEstimate: { type: String, default: 'Today (30-35 mins)' },
+    status: {
+        type: String,
+        enum: [
+            'Processing',
+            'Confirmed',
+            'In Transit',
+            'Delivered',
+            'Completed',
+            'Cancelled',
+            'Return Requested',
+            'Exchange Requested',
+            'Pickup Delivery Partner',
+            'Refund Initiated',
+            'Refund Successful',
+            'Replacement Dispatched',
+            'Exchange Completed'
+        ],
+        default: 'Processing'
+    },
     cancelReason: { type: String, default: '' },
-    
-    // Delivery & Payment Tracking
+    returnRequest: {
+        type: {
+            type: String,
+            enum: ['', 'return', 'exchange'],
+            default: ''
+        },
+        reason: { type: String, default: '' },
+        note: { type: String, default: '' },
+        itemIds: [{ type: String }],
+        refundAmount: { type: Number, default: 0 },
+        requestedAt: { type: Date }
+    },
     deliveryType: { type: String, default: 'Standard' },
     deliveryFee: { type: Number, default: 0 },
     scheduledDate: { type: String, default: '' },
     scheduledTime: { type: String, default: '' },
     deliveryAddress: { type: Object, default: {} },
-    paymentMethod: { type: String, default: 'Card' },
+    paymentMethod: { type: String, default: 'Cash on Delivery' },
     razorpayPaymentId: { type: String, default: '' },
-    codConfirmed: { type: Boolean, default: true }, 
-
+    codConfirmed: { type: Boolean, default: false },
     createdAt: { type: Date, default: Date.now }
 });
 
-module.exports = mongoose.model('Order', orderSchema);
+module.exports = mongoose.model('Order', OrderSchema);

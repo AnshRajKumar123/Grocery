@@ -265,8 +265,8 @@ export default function CheckoutPage({
             paymentMethod === "Razorpay"
                 ? `Razorpay (${paymentId})`
                 : paymentMethod === "Udhar"
-                ? "Udhar (Pay Later - 15 Days)"
-                : "Cash on Delivery";
+                    ? "Udhar (Pay Later - 15 Days)"
+                    : "Cash on Delivery";
 
         const dbOrderData = {
             userEmail: user.email,
@@ -276,7 +276,8 @@ export default function CheckoutPage({
                 name: item.name,
                 quantity: item.quantity,
                 price: item.price,
-                image: item.image
+                image: item.image,
+                returnPolicy: item.returnPolicy || "both"
             })),
             total: grandTotal,
             deliveryEstimate: getDeliveryEstimateText(),
@@ -306,8 +307,8 @@ export default function CheckoutPage({
                     paymentMethod === "Razorpay"
                         ? "Razorpay Online"
                         : paymentMethod === "Udhar"
-                        ? "Udhar (15-Day Credit)"
-                        : "Cash on Delivery",
+                            ? "Udhar (15-Day Credit)"
+                            : "Cash on Delivery",
                 paymentLast4: paymentId ? paymentId.slice(-4) : ""
             });
         } else {
@@ -426,11 +427,11 @@ export default function CheckoutPage({
 
     const userInitials = user?.name
         ? user.name
-              .split(" ")
-              .map((n) => n[0])
-              .join("")
-              .slice(0, 2)
-              .toUpperCase()
+            .split(" ")
+            .map((n) => n[0])
+            .join("")
+            .slice(0, 2)
+            .toUpperCase()
         : "KS";
 
     return (

@@ -2,38 +2,56 @@ import React, { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import "../styles/Profile.css";
 import { apiService } from "../services/api";
+import ReturnExchangeModal, {
+    getOrderReturnCapability,
+    getOrderReturnWindowStatus
+} from "./ReturnExchangeModal";
 import {
-    User,
-    Mail,
-    Phone,
-    MapPin,
-    Navigation,
-    Plus,
-    X,
-    Check,
-    ArrowLeft,
-    ChevronLeft,
-    LogOut,
-    Save,
-    Home,
-    Tag,
-    ClipboardList,
-    Bell,
-    Trash2,
-    Package,
-    Truck,
-    ArrowRight,
-    XCircle,
-    AlertTriangle,
-    FileText,
-    RotateCcw,
-    Clock,
-    ShieldAlert
+    User, Mail, Phone, MapPin, Navigation, Plus, X, Check, ArrowLeft, ChevronLeft, LogOut, Save, Home, Tag, ClipboardList, Bell, Trash2, Package, Truck, ArrowRight, XCircle, AlertTriangle, FileText, RotateCcw, RefreshCw, Clock, ShieldAlert
 } from "lucide-react";
 
-// Matches TrackOrderPage.jsx real-time delivery status calculation
+const RETURN_EXCHANGE_STATUSES = [
+    "Return Requested",
+    "Exchange Requested",
+    "Pickup Delivery Partner",
+    "Refund Initiated",
+    "Refund Successful",
+    "Replacement Dispatched",
+    "Exchange Completed"
+];
+
 function getLiveOrderStatus(order, now = new Date()) {
     if (!order || order.status === "Cancelled") return "Cancelled";
+
+    const reqType = order.returnRequest?.type;
+    if (reqType === "return" || ["Return Requested", "Refund Initiated", "Refund Successful"].includes(order.status)) {
+        if (order.status === "Refund Successful") return "Refund Successful";
+        const requestedAt = order.returnRequest?.requestedAt ? new Date(order.returnRequest.requestedAt) : now;
+        const mins = (now - requestedAt) / 60000;
+        if (mins >= 25) return "Refund Successful";
+        if (mins >= 15) return "Refund Initiated";
+        if (mins >= 5) return "Pickup Delivery Partner";
+        return "Return Requested";
+    }
+
+    if (reqType === "exchange" || ["Exchange Requested", "Replacement Dispatched", "Exchange Completed"].includes(order.status)) {
+        if (order.status === "Exchange Completed") return "Exchange Completed";
+        const requestedAt = order.returnRequest?.requestedAt ? new Date(order.returnRequest.requestedAt) : now;
+        const mins = (now - requestedAt) / 60000;
+        if (mins >= 25) return "Exchange Completed";
+        if (mins >= 15) return "Replacement Dispatched";
+        if (mins >= 5) return "Pickup Delivery Partner";
+        return "Exchange Requested";
+    }
+
+    if (order.status === "Pickup Delivery Partner") {
+        const requestedAt = order.returnRequest?.requestedAt ? new Date(order.returnRequest.requestedAt) : now;
+        const mins = (now - requestedAt) / 60000;
+        if (mins >= 25) return reqType === "exchange" ? "Exchange Completed" : "Refund Successful";
+        if (mins >= 15) return reqType === "exchange" ? "Replacement Dispatched" : "Refund Initiated";
+        return "Pickup Delivery Partner";
+    }
+
     if (order.status === "Completed" || order.status === "Delivered") {
         return order.status;
     }
@@ -41,7 +59,7 @@ function getLiveOrderStatus(order, now = new Date()) {
     const createdAt = new Date(order.createdAt);
     const elapsedMins = (now - createdAt) / 60000;
 
-    let totalDuration = 35; // Standard default
+    let totalDuration = 35;
     if (order.deliveryType === "Fast") totalDuration = 25;
 
     if (order.deliveryType === "Schedule" && order.scheduledDate && order.scheduledTime) {
@@ -93,26 +111,33 @@ export default function ProfilePage({
 
     const [cancelOrderId, setCancelOrderId] = useState(null);
     const [cancelReason, setCancelReason] = useState("Changed my mind");
+    const [returnExchangeOrder, setReturnExchangeOrder] = useState(null);
 
     useEffect(() => {
         if (activeTab === "orders") {
             setCurrentTime(new Date());
-            fetchOrders();
+            fetchOrders(false);
         }
     }, [activeTab]);
 
-    // Keep order statuses synced in real time while viewing the Orders tab
     useEffect(() => {
         if (activeTab !== "orders") return;
         const timer = setInterval(() => setCurrentTime(new Date()), 15000);
         return () => clearInterval(timer);
     }, [activeTab]);
 
-    const fetchOrders = async () => {
+    const fetchOrders = async (forceRefresh = false) => {
         setIsLoadingOrders(true);
         try {
-            const res = await apiService.getOrders(user.email);
-            if (res.ok) setOrders(res.data.orders);
+            const res = await apiService.getOrders(user.email, {
+                forceRefresh,
+                onBackgroundUpdate: (freshRes) => {
+                    if (freshRes?.ok && Array.isArray(freshRes.data?.orders)) {
+                        setOrders(freshRes.data.orders);
+                    }
+                }
+            });
+            if (res.ok) setOrders(res.data.orders || []);
         } catch (err) {
             console.error(err);
         } finally {
@@ -131,7 +156,7 @@ export default function ProfilePage({
             if (response.ok) {
                 alert("Order cancelled successfully.");
                 setCancelOrderId(null);
-                fetchOrders();
+                fetchOrders(true);
             } else {
                 alert(response.data.message || "Failed to cancel order.");
             }
@@ -290,7 +315,11 @@ export default function ProfilePage({
 
     const filteredOrders = ordersWithLiveStatus.filter((o) => {
         if (orderFilter === "Completed") {
-            return o.liveStatus === "Completed" || o.liveStatus === "Delivered";
+            return (
+                o.liveStatus === "Completed" ||
+                o.liveStatus === "Delivered" ||
+                RETURN_EXCHANGE_STATUSES.includes(o.liveStatus)
+            );
         }
         if (orderFilter === "Processing") {
             return (
@@ -311,17 +340,17 @@ export default function ProfilePage({
 
     const userInitials = name
         ? name
-              .split(" ")
-              .map((part) => part[0])
-              .join("")
-              .slice(0, 2)
-              .toUpperCase()
+            .split(" ")
+            .map((part) => part[0])
+            .join("")
+            .slice(0, 2)
+            .toUpperCase()
         : "U";
 
     return (
         <div className="profile-page-canvas">
             {/* ============================================================
-                DESKTOP VIEW (100% UNTOUCHED)
+                DESKTOP VIEW (100% UNTOUCHED + 7-DAY RETURN/EXCHANGE WINDOW)
                ============================================================ */}
             <div className="desktop-profile-view">
                 <button
@@ -334,7 +363,6 @@ export default function ProfilePage({
                 </button>
 
                 <div className="profile-dashboard-layout">
-                    {/* LEFT SIDEBAR NAVIGATION */}
                     <aside className="profile-sidebar">
                         <div className="sidebar-user-summary">
                             <div className="sidebar-avatar">
@@ -348,25 +376,22 @@ export default function ProfilePage({
 
                         <nav className="sidebar-menu">
                             <button
-                                className={`sidebar-menu-btn ${
-                                    activeTab === "profile" ? "active" : ""
-                                }`}
+                                className={`sidebar-menu-btn ${activeTab === "profile" ? "active" : ""
+                                    }`}
                                 onClick={() => setActiveTab("profile")}
                             >
                                 <User size={18} /> Personal Info & Addresses
                             </button>
                             <button
-                                className={`sidebar-menu-btn ${
-                                    activeTab === "orders" ? "active" : ""
-                                }`}
+                                className={`sidebar-menu-btn ${activeTab === "orders" ? "active" : ""
+                                    }`}
                                 onClick={() => setActiveTab("orders")}
                             >
                                 <ClipboardList size={18} /> Order History & Tracking
                             </button>
                             <button
-                                className={`sidebar-menu-btn ${
-                                    activeTab === "notifications" ? "active" : ""
-                                }`}
+                                className={`sidebar-menu-btn ${activeTab === "notifications" ? "active" : ""
+                                    }`}
                                 onClick={() => setActiveTab("notifications")}
                             >
                                 <Bell size={18} /> Notifications Hub
@@ -387,9 +412,7 @@ export default function ProfilePage({
                         </nav>
                     </aside>
 
-                    {/* RIGHT MAIN CONTENT AREA */}
                     <main className="profile-content-area">
-                        {/* TAB: PROFILE & ADDRESS */}
                         {activeTab === "profile" && (
                             <div className="profile-sections-stack">
                                 <form onSubmit={handleSaveProfile} className="profile-panel-card">
@@ -446,9 +469,8 @@ export default function ProfilePage({
                                                 {["Male", "Female", "Other"].map((g) => (
                                                     <label
                                                         key={g}
-                                                        className={`gender-pill-label ${
-                                                            gender === g ? "selected" : ""
-                                                        }`}
+                                                        className={`gender-pill-label ${gender === g ? "selected" : ""
+                                                            }`}
                                                     >
                                                         <input
                                                             type="radio"
@@ -621,9 +643,8 @@ export default function ProfilePage({
                                         {(user?.addresses || []).map((addr, idx) => (
                                             <div
                                                 key={addr.id || idx}
-                                                className={`profile-address-tile ${
-                                                    idx === 0 ? "default-addr" : ""
-                                                }`}
+                                                className={`profile-address-tile ${idx === 0 ? "default-addr" : ""
+                                                    }`}
                                             >
                                                 <div className="address-content-wrap">
                                                     <span className="address-tag-pill">
@@ -651,7 +672,6 @@ export default function ProfilePage({
                             </div>
                         )}
 
-                        {/* TAB: ORDERS */}
                         {activeTab === "orders" && (
                             <div
                                 className="profile-panel-card"
@@ -734,6 +754,13 @@ export default function ProfilePage({
                                                 const isDelivered =
                                                     statusText === "Delivered" ||
                                                     statusText === "Completed";
+                                                const isInReturnFlow =
+                                                    RETURN_EXCHANGE_STATUSES.includes(statusText);
+                                                const capability = getOrderReturnCapability(order);
+                                                const windowStatus = getOrderReturnWindowStatus(
+                                                    order,
+                                                    currentTime
+                                                );
 
                                                 return (
                                                     <div key={order._id} className="order-history-card">
@@ -766,7 +793,7 @@ export default function ProfilePage({
                                                                             <img
                                                                                 src={
                                                                                     item.image ||
-                                                                                    "https://images.unsplash.com/photo-1542838132-92c53300491e?w=100"
+                                                                                    "[https://images.unsplash.com/photo-1542838132-92c53300491e?w=100](https://images.unsplash.com/photo-1542838132-92c53300491e?w=100)"
                                                                                 }
                                                                                 alt={item.name}
                                                                             />
@@ -789,12 +816,15 @@ export default function ProfilePage({
 
                                                             <div className="order-summary-totals">
                                                                 <p className="delivery-est">
-                                                                    {isDelivered
-                                                                        ? "Delivered Successfully"
-                                                                        : `Est. Delivery: ${
-                                                                              order.deliveryEstimate ||
-                                                                              "Processing"
-                                                                          }`}
+                                                                    {isInReturnFlow
+                                                                        ? `${statusText} · ${order.returnRequest?.reason || ""}`
+                                                                        : isDelivered
+                                                                            ? windowStatus.isExpired
+                                                                                ? `Delivered · ${windowStatus.windowDays}-day return window closed`
+                                                                                : `Delivered · ${capability.buttonLabel} open (${windowStatus.daysLeft}d left)`
+                                                                            : `Est. Delivery: ${order.deliveryEstimate ||
+                                                                            "Processing"
+                                                                            }`}
                                                                 </p>
                                                                 <strong>
                                                                     Total Paid: ₹{order.total}
@@ -816,8 +846,8 @@ export default function ProfilePage({
                                                             </button>
 
                                                             {statusText === "Processing" ||
-                                                            statusText === "In Transit" ||
-                                                            statusText === "Confirmed" ? (
+                                                                statusText === "In Transit" ||
+                                                                statusText === "Confirmed" ? (
                                                                 <div
                                                                     style={{
                                                                         display: "flex",
@@ -849,16 +879,77 @@ export default function ProfilePage({
                                                                         Package
                                                                     </button>
                                                                 </div>
-                                                            ) : isDelivered ? (
+                                                            ) : isInReturnFlow ? (
                                                                 <button
-                                                                    className="btn-reorder"
+                                                                    className="btn-track-package"
+                                                                    style={{ marginLeft: "auto" }}
                                                                     onClick={() =>
-                                                                        handleReorder(order.items)
+                                                                        navigate(
+                                                                            `/track/${order.orderId}`
+                                                                        )
                                                                     }
                                                                 >
-                                                                    Reorder Items{" "}
-                                                                    <ArrowRight size={14} />
+                                                                    <Truck size={16} /> Track{" "}
+                                                                    {order.returnRequest?.type ===
+                                                                        "exchange"
+                                                                        ? "Exchange"
+                                                                        : "Return"}
                                                                 </button>
+                                                            ) : isDelivered ? (
+                                                                <div
+                                                                    style={{
+                                                                        display: "flex",
+                                                                        gap: "10px",
+                                                                        marginLeft: "auto"
+                                                                    }}
+                                                                >
+                                                                    {!windowStatus.isExpired ? (
+                                                                        <button
+                                                                            className="btn-return-exchange"
+                                                                            onClick={() =>
+                                                                                setReturnExchangeOrder(
+                                                                                    order
+                                                                                )
+                                                                            }
+                                                                        >
+                                                                            <RefreshCw size={15} />{" "}
+                                                                            {capability.buttonLabel}{" "}
+                                                                            ({windowStatus.daysLeft}
+                                                                            d left)
+                                                                        </button>
+                                                                    ) : (
+                                                                        <span
+                                                                            style={{
+                                                                                display:
+                                                                                    "inline-flex",
+                                                                                alignItems:
+                                                                                    "center",
+                                                                                padding: "8px 12px",
+                                                                                borderRadius: 8,
+                                                                                background:
+                                                                                    "#f1f5f9",
+                                                                                color: "#64748b",
+                                                                                fontSize: 12,
+                                                                                fontWeight: 700
+                                                                            }}
+                                                                        >
+                                                                            Return Window Closed
+                                                                        </span>
+                                                                    )}
+
+                                                                    <button
+                                                                        className="btn-reorder"
+                                                                        style={{ marginLeft: 0 }}
+                                                                        onClick={() =>
+                                                                            handleReorder(
+                                                                                order.items
+                                                                            )
+                                                                        }
+                                                                    >
+                                                                        Reorder Items{" "}
+                                                                        <ArrowRight size={14} />
+                                                                    </button>
+                                                                </div>
                                                             ) : null}
                                                         </div>
                                                     </div>
@@ -870,7 +961,6 @@ export default function ProfilePage({
                             </div>
                         )}
 
-                        {/* TAB: NOTIFICATIONS */}
                         {activeTab === "notifications" && (
                             <div className="profile-panel-card">
                                 <div className="panel-card-heading">
@@ -905,7 +995,6 @@ export default function ProfilePage({
                 MOBILE VIEW (ONLY <= 768px)
                ============================================================ */}
             <div className="mobile-profile-view">
-                {/* 1. Compact Header */}
                 <div className="mp-topbar">
                     <button type="button" className="mp-back-btn" onClick={onBackToStore}>
                         <ChevronLeft size={22} strokeWidth={2.4} />
@@ -918,7 +1007,6 @@ export default function ProfilePage({
                     </button>
                 </div>
 
-                {/* 2. User Identity Hero Card */}
                 <div className="mp-user-hero-card">
                     <div className="mp-avatar-circle">{userInitials}</div>
                     <div className="mp-user-info">
@@ -928,7 +1016,6 @@ export default function ProfilePage({
                     </div>
                 </div>
 
-                {/* 3. Segmented Tab Bar */}
                 <div className="mp-segmented-tabs" role="tablist">
                     <button
                         type="button"
@@ -956,7 +1043,6 @@ export default function ProfilePage({
                     </button>
                 </div>
 
-                {/* 4. TAB: ACCOUNT & ADDRESSES */}
                 {activeTab === "profile" && (
                     <div className="mp-tab-stack">
                         <form onSubmit={handleSaveProfile} className="mp-card">
@@ -1006,9 +1092,8 @@ export default function ProfilePage({
                                             <button
                                                 key={g}
                                                 type="button"
-                                                className={`mp-gender-btn ${
-                                                    gender === g ? "selected" : ""
-                                                }`}
+                                                className={`mp-gender-btn ${gender === g ? "selected" : ""
+                                                    }`}
                                                 onClick={() => setGender(g)}
                                             >
                                                 {g}
@@ -1087,7 +1172,6 @@ export default function ProfilePage({
                             </div>
                         </form>
 
-                        {/* Saved Addresses Card */}
                         <div className="mp-card">
                             <div className="mp-card-header">
                                 <h4>Saved Addresses ({(user?.addresses || []).length})</h4>
@@ -1161,9 +1245,8 @@ export default function ProfilePage({
                                     (user?.addresses || []).map((addr, idx) => (
                                         <div
                                             key={addr.id || idx}
-                                            className={`mp-addr-tile ${
-                                                idx === 0 ? "primary" : ""
-                                            }`}
+                                            className={`mp-addr-tile ${idx === 0 ? "primary" : ""
+                                                }`}
                                         >
                                             <div className="mp-addr-tile-top">
                                                 <span className="mp-addr-tag">
@@ -1192,7 +1275,6 @@ export default function ProfilePage({
                             </div>
                         </div>
 
-                        {/* Account & Security Actions Card */}
                         <div className="mp-card mp-danger-card">
                             <div className="mp-card-header" style={{ marginBottom: 10 }}>
                                 <h4>
@@ -1221,7 +1303,6 @@ export default function ProfilePage({
                     </div>
                 )}
 
-                {/* 5. TAB: ORDERS */}
                 {activeTab === "orders" && (
                     <div className="mp-tab-stack">
                         <div className="mp-order-status-tabs">
@@ -1229,9 +1310,8 @@ export default function ProfilePage({
                                 <button
                                     key={status}
                                     type="button"
-                                    className={`mp-status-tab ${
-                                        orderFilter === status ? "active" : ""
-                                    }`}
+                                    className={`mp-status-tab ${orderFilter === status ? "active" : ""
+                                        }`}
                                     onClick={() => setOrderFilter(status)}
                                 >
                                     {status}
@@ -1272,9 +1352,16 @@ export default function ProfilePage({
                                     statusText === "Confirmed";
                                 const isCompletedOrder =
                                     statusText === "Completed" || statusText === "Delivered";
+                                const isInReturnFlow =
+                                    RETURN_EXCHANGE_STATUSES.includes(statusText);
                                 const statusSlug = statusText
                                     .toLowerCase()
                                     .replace(/\s+/g, "-");
+                                const capability = getOrderReturnCapability(order);
+                                const windowStatus = getOrderReturnWindowStatus(
+                                    order,
+                                    currentTime
+                                );
 
                                 return (
                                     <div key={order._id} className="mp-card mp-order-card">
@@ -1303,7 +1390,7 @@ export default function ProfilePage({
                                                     <img
                                                         src={
                                                             item.image ||
-                                                            "https://images.unsplash.com/photo-1542838132-92c53300491e?w=100"
+                                                            "[https://images.unsplash.com/photo-1542838132-92c53300491e?w=100](https://images.unsplash.com/photo-1542838132-92c53300491e?w=100)"
                                                         }
                                                         alt={item.name}
                                                     />
@@ -1322,9 +1409,13 @@ export default function ProfilePage({
                                             <div className="mp-est-time">
                                                 <Clock size={12} />
                                                 <span>
-                                                    {isCompletedOrder
-                                                        ? "Delivered Successfully"
-                                                        : order.deliveryEstimate || "Processing"}
+                                                    {isInReturnFlow
+                                                        ? statusText
+                                                        : isCompletedOrder
+                                                            ? windowStatus.isExpired
+                                                                ? "Return window closed"
+                                                                : `${windowStatus.daysLeft}d left to return/exchange`
+                                                            : order.deliveryEstimate || "Processing"}
                                                 </span>
                                             </div>
                                             <div className="mp-paid-amount">
@@ -1370,15 +1461,47 @@ export default function ProfilePage({
                                                 </>
                                             )}
 
-                                            {isCompletedOrder && (
+                                            {isInReturnFlow && (
                                                 <button
                                                     type="button"
-                                                    className="mp-ord-btn reorder"
-                                                    onClick={() => handleReorder(order.items)}
+                                                    className="mp-ord-btn track"
+                                                    onClick={() =>
+                                                        navigate(`/track/${order.orderId}`)
+                                                    }
                                                 >
-                                                    <RotateCcw size={14} />
-                                                    <span>Reorder</span>
+                                                    <Truck size={14} />
+                                                    <span>
+                                                        Track{" "}
+                                                        {order.returnRequest?.type === "exchange"
+                                                            ? "Exchange"
+                                                            : "Return"}
+                                                    </span>
                                                 </button>
+                                            )}
+
+                                            {isCompletedOrder && (
+                                                <>
+                                                    {!windowStatus.isExpired && (
+                                                        <button
+                                                            type="button"
+                                                            className="mp-ord-btn return"
+                                                            onClick={() =>
+                                                                setReturnExchangeOrder(order)
+                                                            }
+                                                        >
+                                                            <RefreshCw size={13} />
+                                                            <span>{capability.buttonLabel}</span>
+                                                        </button>
+                                                    )}
+                                                    <button
+                                                        type="button"
+                                                        className="mp-ord-btn reorder"
+                                                        onClick={() => handleReorder(order.items)}
+                                                    >
+                                                        <RotateCcw size={13} />
+                                                        <span>Reorder</span>
+                                                    </button>
+                                                </>
                                             )}
                                         </div>
                                     </div>
@@ -1388,7 +1511,6 @@ export default function ProfilePage({
                     </div>
                 )}
 
-                {/* 6. TAB: ALERTS / NOTIFICATIONS */}
                 {activeTab === "notifications" && (
                     <div className="mp-card mp-empty-state">
                         <div className="mp-empty-circle">
@@ -1400,7 +1522,21 @@ export default function ProfilePage({
                 )}
             </div>
 
-            {/* Cancellation Popup Modal (Bottom Sheet on Mobile) */}
+            {/* Return / Exchange Popup Modal */}
+            {returnExchangeOrder && (
+                <ReturnExchangeModal
+                    order={returnExchangeOrder}
+                    onClose={() => setReturnExchangeOrder(null)}
+                    onSuccess={(updatedOrder) => {
+                        const targetId = updatedOrder?.orderId || returnExchangeOrder.orderId;
+                        setReturnExchangeOrder(null);
+                        fetchOrders(true);
+                        navigate(`/track/${targetId}`);
+                    }}
+                />
+            )}
+
+            {/* Cancellation Popup Modal */}
             {cancelOrderId && (
                 <div className="cancel-modal-backdrop" onClick={() => setCancelOrderId(null)}>
                     <div className="cancel-modal-card" onClick={(e) => e.stopPropagation()}>
@@ -1416,9 +1552,8 @@ export default function ProfilePage({
                             {cancelReasonOptions.map((reason) => (
                                 <label
                                     key={reason}
-                                    className={`cancel-radio-label ${
-                                        cancelReason === reason ? "selected" : ""
-                                    }`}
+                                    className={`cancel-radio-label ${cancelReason === reason ? "selected" : ""
+                                        }`}
                                 >
                                     <input
                                         type="radio"

@@ -34,7 +34,7 @@ import Product33 from './Images/Product33.jpeg';
 import Product34 from './Images/Product34.jpeg';
 import Product35 from './Images/Product35.jpeg';
 
-import WebsiteLogo from './Images/WebsiteLogo.jpeg'
+import WebsiteLogo from './Images/WebsiteLogo.jpeg';
 
 export const STORE_INFO = {
     name: "Kisan & Parivaar SuperMall",
@@ -52,10 +52,10 @@ export const SECTIONS_DATA = [
         subtitle: "Certified Seeds, Organic Pesticides & Crop Nutrition",
         badge: "100% Govt. Authorized",
         colors: {
-            primary: "#0D4C3C",     
-            secondary: "#7AA05A",   
-            accent: "#2D5A4A",      
-            background: "#F4F1EB",  
+            primary: "#0D4C3C",
+            secondary: "#7AA05A",
+            accent: "#2D5A4A",
+            background: "#F4F1EB",
             text: "#083328"
         }
     },
@@ -65,10 +65,10 @@ export const SECTIONS_DATA = [
         subtitle: "Pantry Staples, Atta, Pulses, Dairy & Daily Home Needs",
         badge: "Fresh & Wholesale Rates",
         colors: {
-            primary: "#092634",     
-            secondary: "#004E72",   
-            accent: "#FF6E42",      
-            background: "#F9F9F9",  
+            primary: "#092634",
+            secondary: "#004E72",
+            accent: "#FF6E42",
+            background: "#F9F9F9",
             text: "#092634"
         }
     },
@@ -78,15 +78,32 @@ export const SECTIONS_DATA = [
         subtitle: "Skin Nutrition, Hair Care, Organic Grooming & Perfumery",
         badge: "Dermatologically Tested",
         colors: {
-            primary: "#710014",     
-            secondary: "#B38F6F",   
-            accent: "#161616",      
-            background: "#F2F1ED",  
+            primary: "#710014",
+            secondary: "#B38F6F",
+            accent: "#161616",
+            background: "#F2F1ED",
             text: "#161616"
         }
     }
 ];
 
+export const RETURN_EXCHANGE_REASONS = {
+    return: [
+        "Damaged or torn packaging on arrival",
+        "Expired or near-expiry product received",
+        "Wrong item delivered",
+        "Missing quantity or leaked bottle",
+        "Product quality not as expected"
+    ],
+    exchange: [
+        "Damaged pack — need fresh replacement",
+        "Wrong size / variant delivered",
+        "Leaking or broken seal — replace item",
+        "Defective dispenser or applicator"
+    ]
+};
+
+// returnPolicy values: "exchange" | "return" | "both"
 export const PRODUCTS_CATALOG = {
     fertilizer: [
         {
@@ -96,10 +113,12 @@ export const PRODUCTS_CATALOG = {
             price: 266,
             mrp: 290,
             stock: 140,
-            soldCount: 420, 
+            soldCount: 420,
             unit: "45 kg Bag",
             rating: 4.9,
-            image: Product1, // Using imported variable
+            returnPolicy: "exchange",
+            returnWindowDays: 7,
+            image: Product1,
             description: "Slow release nitrogen fertilizer for high vegetative growth."
         },
         {
@@ -109,9 +128,11 @@ export const PRODUCTS_CATALOG = {
             price: 1350,
             mrp: 1400,
             stock: 85,
-            soldCount: 310, 
+            soldCount: 310,
             unit: "50 kg Bag",
             rating: 4.8,
+            returnPolicy: "exchange",
+            returnWindowDays: 7,
             image: Product2,
             description: "Essential root development compound for wheat and paddy crops."
         },
@@ -122,9 +143,11 @@ export const PRODUCTS_CATALOG = {
             price: 680,
             mrp: 750,
             stock: 45,
-            soldCount: 140, 
+            soldCount: 140,
             unit: "25 kg Bag",
             rating: 4.7,
+            returnPolicy: "both",
+            returnWindowDays: 7,
             image: Product3,
             description: "Shields root zone from termites and soil nematodes."
         },
@@ -135,9 +158,11 @@ export const PRODUCTS_CATALOG = {
             price: 340,
             mrp: 380,
             stock: 60,
-            soldCount: 205, 
+            soldCount: 205,
             unit: "100 ml Bottle",
             rating: 4.9,
+            returnPolicy: "exchange",
+            returnWindowDays: 5,
             image: Product4,
             description: "High efficacy systemic pest control for aphids, jassids, and thrips."
         },
@@ -151,6 +176,8 @@ export const PRODUCTS_CATALOG = {
             soldCount: 110,
             unit: "5 kg Bag",
             rating: 4.9,
+            returnPolicy: "return",
+            returnWindowDays: 7,
             image: Product5,
             description: "Primary composed of digested green grain and bedding."
         },
@@ -161,9 +188,11 @@ export const PRODUCTS_CATALOG = {
             price: 250,
             mrp: 300,
             stock: 100,
-            soldCount: 450, 
+            soldCount: 450,
             unit: "10 KG",
             rating: 4.8,
+            returnPolicy: "both",
+            returnWindowDays: 7,
             image: Product6,
             description: "100% natural, chemical free, soil enricher, eco friendly."
         },
@@ -177,6 +206,8 @@ export const PRODUCTS_CATALOG = {
             soldCount: 85,
             unit: "10 KG",
             rating: 4.7,
+            returnPolicy: "both",
+            returnWindowDays: 7,
             image: Product7,
             description: "Premium quality vermicompost for all plant types."
         },
@@ -190,6 +221,8 @@ export const PRODUCTS_CATALOG = {
             soldCount: 95,
             unit: "3x 50 ml",
             rating: 4.9,
+            returnPolicy: "both",
+            returnWindowDays: 7,
             image: Product8,
             description: "Supports healthy plant growth, root development, nutrient uptake, and plant vitality."
         },
@@ -200,9 +233,11 @@ export const PRODUCTS_CATALOG = {
             price: 180,
             mrp: 220,
             stock: 90,
-            soldCount: 260, 
+            soldCount: 260,
             unit: "500g",
             rating: 4.8,
+            returnPolicy: "return",
+            returnWindowDays: 7,
             image: Product9,
             description: "Rich in plant nutrition: Enhances growth."
         },
@@ -216,6 +251,8 @@ export const PRODUCTS_CATALOG = {
             soldCount: 145,
             unit: "1 Bottle",
             rating: 4.9,
+            returnPolicy: "exchange",
+            returnWindowDays: 5,
             image: Product10,
             description: "Recommended for all crops."
         },
@@ -226,9 +263,11 @@ export const PRODUCTS_CATALOG = {
             price: 249,
             mrp: 300,
             stock: 110,
-            soldCount: 290, 
+            soldCount: 290,
             unit: "500g",
             rating: 4.8,
+            returnPolicy: "both",
+            returnWindowDays: 7,
             image: Product11,
             description: "All purpose plant food granules for healthy plants, more blooms, and flowering size increase."
         }
@@ -242,9 +281,11 @@ export const PRODUCTS_CATALOG = {
             price: 440,
             mrp: 480,
             stock: 120,
-            soldCount: 560, 
+            soldCount: 560,
             unit: "10 kg Pack",
             rating: 4.8,
+            returnPolicy: "exchange",
+            returnWindowDays: 3,
             image: Product12,
             description: "100% whole wheat flour ground from heavy grains."
         },
@@ -255,9 +296,11 @@ export const PRODUCTS_CATALOG = {
             price: 155,
             mrp: 175,
             stock: 90,
-            soldCount: 490, 
+            soldCount: 490,
             unit: "1 Litre Pouch",
             rating: 4.9,
+            returnPolicy: "exchange",
+            returnWindowDays: 3,
             image: Product13,
             description: "Cold-pressed pure mustard oil with authentic aroma."
         },
@@ -268,9 +311,11 @@ export const PRODUCTS_CATALOG = {
             price: 28,
             mrp: 30,
             stock: 300,
-            soldCount: 800, 
+            soldCount: 800,
             unit: "1 kg Pack",
             rating: 5.0,
+            returnPolicy: "exchange",
+            returnWindowDays: 3,
             image: Product14,
             description: "Desh ka namak with iodized micro-minerals."
         },
@@ -281,9 +326,11 @@ export const PRODUCTS_CATALOG = {
             price: 520,
             mrp: 610,
             stock: 40,
-            soldCount: 220, 
+            soldCount: 220,
             unit: "5 kg Bag",
             rating: 4.9,
+            returnPolicy: "both",
+            returnWindowDays: 5,
             image: Product15,
             description: "Aged long grain aromatic rice for biryanis and daily dining."
         },
@@ -297,6 +344,8 @@ export const PRODUCTS_CATALOG = {
             soldCount: 140,
             unit: "3 Kg",
             rating: 4.7,
+            returnPolicy: "both",
+            returnWindowDays: 5,
             image: Product16,
             description: "Helps to control sugar level. 100% Natural."
         },
@@ -307,9 +356,11 @@ export const PRODUCTS_CATALOG = {
             price: 160,
             mrp: 180,
             stock: 140,
-            soldCount: 410, 
+            soldCount: 410,
             unit: "143g",
             rating: 4.8,
+            returnPolicy: "return",
+            returnWindowDays: 2,
             image: Product17,
             description: "100% sustainably sourced cocoa with roasted hazelnuts."
         },
@@ -320,9 +371,11 @@ export const PRODUCTS_CATALOG = {
             price: 150,
             mrp: 170,
             stock: 200,
-            soldCount: 550, 
+            soldCount: 550,
             unit: "150g",
             rating: 4.9,
+            returnPolicy: "return",
+            returnWindowDays: 2,
             image: Product18,
             description: "Classic creamy milk chocolate, 100% sustainably sourced cocoa."
         },
@@ -336,6 +389,8 @@ export const PRODUCTS_CATALOG = {
             soldCount: 120,
             unit: "3 x 250g",
             rating: 4.9,
+            returnPolicy: "both",
+            returnWindowDays: 5,
             image: Product19,
             description: "Premium quality almonds for a healthy lifestyle."
         }
@@ -349,9 +404,11 @@ export const PRODUCTS_CATALOG = {
             price: 195,
             mrp: 220,
             stock: 120,
-            soldCount: 650, 
+            soldCount: 650,
             unit: "150g x 6 Soaps",
             rating: 4.8,
+            returnPolicy: "return",
+            returnWindowDays: 7,
             image: Product20,
             description: "Deep acting ingredients of Sandal and Almond Milk for soft, younger-looking skin."
         },
@@ -362,9 +419,11 @@ export const PRODUCTS_CATALOG = {
             price: 499,
             mrp: 650,
             stock: 85,
-            soldCount: 320, 
+            soldCount: 320,
             unit: "1 Litre Dispenser",
             rating: 4.7,
+            returnPolicy: "both",
+            returnWindowDays: 7,
             image: Product21,
             description: "Pro-V formula to strengthen hair from root to tip and reduce hairfall."
         },
@@ -375,9 +434,11 @@ export const PRODUCTS_CATALOG = {
             price: 520,
             mrp: 750,
             stock: 60,
-            soldCount: 410, 
+            soldCount: 410,
             unit: "1 Litre Dispenser",
             rating: 4.9,
+            returnPolicy: "both",
+            returnWindowDays: 7,
             image: Product22,
             description: "Repairs 5 signs of hair damage with Ceramide-Cement technology."
         },
@@ -388,9 +449,11 @@ export const PRODUCTS_CATALOG = {
             price: 299,
             mrp: 350,
             stock: 45,
-            soldCount: 190, 
+            soldCount: 190,
             unit: "200 ml Spray",
             rating: 4.5,
+            returnPolicy: "exchange",
+            returnWindowDays: 7,
             image: Product23,
             description: "Painless body hair removal spray for men, infused with Aloe Vera."
         },
@@ -404,6 +467,8 @@ export const PRODUCTS_CATALOG = {
             soldCount: 140,
             unit: "Pack of 3",
             rating: 4.7,
+            returnPolicy: "both",
+            returnWindowDays: 7,
             image: Product24,
             description: "Reduces dark spots and effectively cleanses skin with Vitamin C."
         },
@@ -414,9 +479,11 @@ export const PRODUCTS_CATALOG = {
             price: 250,
             mrp: 280,
             stock: 150,
-            soldCount: 520, 
+            soldCount: 520,
             unit: "500 ml + 250 ml",
             rating: 4.8,
+            returnPolicy: "exchange",
+            returnWindowDays: 7,
             image: Product25,
             description: "24-hour protection against plaque and bad breath germs."
         },
@@ -430,6 +497,8 @@ export const PRODUCTS_CATALOG = {
             soldCount: 110,
             unit: "12 Brushes + Pouch",
             rating: 4.6,
+            returnPolicy: "both",
+            returnWindowDays: 10,
             image: Product26,
             description: "Complete synthetic makeup brush kit for flawless application."
         },
@@ -440,9 +509,11 @@ export const PRODUCTS_CATALOG = {
             price: 240,
             mrp: 275,
             stock: 110,
-            soldCount: 390, 
+            soldCount: 390,
             unit: "Pack of 6",
             rating: 4.8,
+            returnPolicy: "return",
+            returnWindowDays: 7,
             image: Product27,
             description: "Enriched with pure glycerine and almond oil for deep moisturization."
         },
@@ -456,6 +527,8 @@ export const PRODUCTS_CATALOG = {
             soldCount: 95,
             unit: "16 Gm",
             rating: 4.7,
+            returnPolicy: "both",
+            returnWindowDays: 7,
             image: Product28,
             description: "Weightless & superstay SPF 15 compact powder."
         },
@@ -469,6 +542,8 @@ export const PRODUCTS_CATALOG = {
             soldCount: 120,
             unit: "50 ml",
             rating: 4.6,
+            returnPolicy: "exchange",
+            returnWindowDays: 7,
             image: Product29,
             description: "With Lactic Acid & Vitamin E. Exfoliate & Hydrate."
         },
@@ -482,6 +557,8 @@ export const PRODUCTS_CATALOG = {
             soldCount: 140,
             unit: "Kit",
             rating: 4.8,
+            returnPolicy: "both",
+            returnWindowDays: 7,
             image: Product30,
             description: "Rejuvenate skin, active multi layer impact. For all skin types."
         },
@@ -492,9 +569,11 @@ export const PRODUCTS_CATALOG = {
             price: 850,
             mrp: 1200,
             stock: 45,
-            soldCount: 310, 
+            soldCount: 310,
             unit: "Palette",
             rating: 4.9,
+            returnPolicy: "both",
+            returnWindowDays: 10,
             image: Product31,
             description: "Set of 2 eyeshadow palette nude edition and rose gold."
         },
@@ -508,6 +587,8 @@ export const PRODUCTS_CATALOG = {
             soldCount: 130,
             unit: "100 ml",
             rating: 4.7,
+            returnPolicy: "both",
+            returnWindowDays: 7,
             image: Product32,
             description: "Hydration & barrier support. Brightening, hydrating, smoothening with Niacinamide & Ceramides."
         },
@@ -518,9 +599,11 @@ export const PRODUCTS_CATALOG = {
             price: 399,
             mrp: 599,
             stock: 120,
-            soldCount: 420, 
+            soldCount: 420,
             unit: "200 ml",
             rating: 4.8,
+            returnPolicy: "both",
+            returnWindowDays: 7,
             image: Product33,
             description: "Salicylic Acid + Reetha + Shikakai. Healthy flake-free scalp."
         },
@@ -531,9 +614,11 @@ export const PRODUCTS_CATALOG = {
             price: 299,
             mrp: 350,
             stock: 75,
-            soldCount: 220, 
+            soldCount: 220,
             unit: "380 ml",
             rating: 4.6,
+            returnPolicy: "return",
+            returnWindowDays: 7,
             image: Product34,
             description: "De-tan scrub for face & body with walnut & clove extract."
         },
@@ -547,6 +632,8 @@ export const PRODUCTS_CATALOG = {
             soldCount: 145,
             unit: "3 x 500 ml",
             rating: 4.7,
+            returnPolicy: "exchange",
+            returnWindowDays: 7,
             image: Product35,
             description: "Liquid hand wash combo pack of 3. Neem Aloe Vera & French Rose."
         }
@@ -554,6 +641,5 @@ export const PRODUCTS_CATALOG = {
 };
 
 export const WebImage = {
-    WebsiteLogo,
-    
-}
+    WebsiteLogo
+};
