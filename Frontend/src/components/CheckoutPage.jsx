@@ -48,6 +48,7 @@ export default function CheckoutPage({
     const [couponCode, setCouponCode] = useState("");
     const [appliedDiscount, setAppliedDiscount] = useState(0);
     const [appliedCouponName, setAppliedCouponName] = useState("");
+    const [adminCouponsMap, setAdminCouponsMap] = useState({});
 
     const [deliveryType, setDeliveryType] = useState("Standard");
     const [scheduledDate, setScheduledDate] = useState("");
@@ -103,6 +104,33 @@ export default function CheckoutPage({
             }
         };
         fetchOrderHistoryCount();
+    }, [user?.email]);
+
+    // Fetch admin-created coupons assigned to this user's Notification Center
+    useEffect(() => {
+        const fetchAdminCoupons = async () => {
+            if (!user?.email) return;
+            try {
+                const res = await apiService.getNotifications(user.email);
+                if (res.ok && Array.isArray(res.data?.notifications)) {
+                    const nextMap = {};
+                    for (const notif of res.data.notifications) {
+                        if (notif.type === "admin_coupon" && notif.coupon?.code) {
+                            const cleanCode = String(notif.coupon.code).trim().toUpperCase();
+                            nextMap[cleanCode] = {
+                                code: cleanCode,
+                                discountPercent: Number(notif.coupon.discountPercent) || 10,
+                                minOrderAmount: Number(notif.coupon.minOrderAmount) || 0
+                            };
+                        }
+                    }
+                    setAdminCouponsMap(nextMap);
+                }
+            } catch (err) {
+                console.error("Could not load admin coupons");
+            }
+        };
+        fetchAdminCoupons();
     }, [user?.email]);
 
     const isUdharEligible = completedOrdersCount > 10;
@@ -173,16 +201,20 @@ export default function CheckoutPage({
             }
             setAppliedDiscount(Math.round(subtotal * 0.3));
             setAppliedCouponName("VIP50 applied (-30%)");
-        } else if (code === "KISAN10" || code === "COMEBACK10") {
-            setAppliedDiscount(Math.round(subtotal * 0.1));
-            setAppliedCouponName(`${code} applied (-10%)`);
-        } else if (code === "SUPER20") {
-            setAppliedDiscount(Math.round(subtotal * 0.2));
-            setAppliedCouponName("SUPER20 applied (-20%)");
+        } else if (adminCouponsMap[code]) {
+            const adminCp = adminCouponsMap[code];
+            if (adminCp.minOrderAmount > 0 && subtotal < adminCp.minOrderAmount) {
+                setAppliedDiscount(0);
+                setAppliedCouponName("");
+                setFormError(`${code} requires a minimum order of ₹${adminCp.minOrderAmount}.`);
+                return;
+            }
+            setAppliedDiscount(Math.round((subtotal * adminCp.discountPercent) / 100));
+            setAppliedCouponName(`${code} applied (-${adminCp.discountPercent}%)`);
         } else {
             setAppliedDiscount(0);
             setAppliedCouponName("");
-            setFormError("Invalid coupon code!");
+            setFormError("Invalid or expired coupon code!");
         }
     };
 
@@ -265,8 +297,8 @@ export default function CheckoutPage({
             paymentMethod === "Razorpay"
                 ? `Razorpay (${paymentId})`
                 : paymentMethod === "Udhar"
-                    ? "Udhar (Pay Later - 15 Days)"
-                    : "Cash on Delivery";
+                ? "Udhar (Pay Later - 15 Days)"
+                : "Cash on Delivery";
 
         const dbOrderData = {
             userEmail: user.email,
@@ -277,7 +309,8 @@ export default function CheckoutPage({
                 quantity: item.quantity,
                 price: item.price,
                 image: item.image,
-                returnPolicy: item.returnPolicy || "both"
+                returnPolicy: item.returnPolicy || "both",
+                returnWindowDays: item.returnWindowDays ?? 7
             })),
             total: grandTotal,
             deliveryEstimate: getDeliveryEstimateText(),
@@ -307,8 +340,8 @@ export default function CheckoutPage({
                     paymentMethod === "Razorpay"
                         ? "Razorpay Online"
                         : paymentMethod === "Udhar"
-                            ? "Udhar (15-Day Credit)"
-                            : "Cash on Delivery",
+                        ? "Udhar (15-Day Credit)"
+                        : "Cash on Delivery",
                 paymentLast4: paymentId ? paymentId.slice(-4) : ""
             });
         } else {
@@ -427,11 +460,11 @@ export default function CheckoutPage({
 
     const userInitials = user?.name
         ? user.name
-            .split(" ")
-            .map((n) => n[0])
-            .join("")
-            .slice(0, 2)
-            .toUpperCase()
+              .split(" ")
+              .map((n) => n[0])
+              .join("")
+              .slice(0, 2)
+              .toUpperCase()
         : "KS";
 
     return (

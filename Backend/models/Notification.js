@@ -15,7 +15,13 @@ const NotificationSchema = new mongoose.Schema({
             'order_placed',
             'order_arrived',
             'udhar_unlocked',
-            'milestone_coupon'
+            'milestone_coupon',
+            'admin_coupon',
+            'return_requested',
+            'exchange_requested',
+            'refund_initiated',
+            'refund_successful',
+            'exchange_completed'
         ],
         required: true
     },
@@ -35,7 +41,8 @@ const NotificationSchema = new mongoose.Schema({
         code: { type: String, default: '' },
         discountPercent: { type: Number, default: 0 },
         label: { type: String, default: '' },
-        milestone: { type: Number, default: 0 }
+        milestone: { type: Number, default: 0 },
+        minOrderAmount: { type: Number, default: 0 }
     },
     isRead: {
         type: Boolean,

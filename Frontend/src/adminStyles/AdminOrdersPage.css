@@ -1,0 +1,289 @@
+.ao-page-stack {
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+}
+
+.ao-toolbar-card,
+.ao-table-card {
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 18px;
+    padding: 16px 18px;
+    box-shadow: 0 2px 10px rgba(15, 23, 42, 0.03);
+}
+
+.ao-toolbar-card {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+}
+
+.ao-filter-pills {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.ao-pill-btn {
+    padding: 8px 14px;
+    border-radius: 999px;
+    background: #f1f5f9;
+    color: #475569;
+    font-size: 12.5px;
+    font-weight: 700;
+}
+
+.ao-pill-btn.active {
+    background: #065f46;
+    color: #ffffff;
+}
+
+.ao-search-box {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    background: #f8fafc;
+    border: 1.5px solid #e2e8f0;
+    border-radius: 12px;
+    padding: 8px 14px;
+    min-width: 240px;
+    color: #64748b;
+}
+
+.ao-search-box input {
+    border: none;
+    background: transparent;
+    width: 100%;
+    font-size: 13px;
+    color: #0f172a;
+    user-select: text;
+    -webkit-user-select: text;
+}
+
+.ao-table-wrap {
+    width: 100%;
+    overflow-x: auto;
+}
+
+.ao-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+    text-align: left;
+}
+
+.ao-table th {
+    padding: 10px 12px;
+    font-size: 11px;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.4px;
+    color: #64748b;
+    background: #f8fafc;
+    border-bottom: 1px solid #e2e8f0;
+    white-space: nowrap;
+}
+
+.ao-table td {
+    padding: 12px;
+    border-bottom: 1px solid #f1f5f9;
+    color: #1e293b;
+    vertical-align: middle;
+}
+
+.ao-table td small {
+    display: block;
+    font-size: 11px;
+    color: #64748b;
+    margin-top: 2px;
+}
+
+.ao-rx-note {
+    color: #b45309 !important;
+    font-weight: 700;
+    display: inline-flex !important;
+    align-items: center;
+    gap: 4px;
+}
+
+.ao-days-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 4px 9px;
+    border-radius: 999px;
+    background: #f1f5f9;
+    font-size: 11.5px;
+    font-weight: 700;
+    color: #334155;
+    white-space: nowrap;
+}
+
+.ao-status-pill {
+    display: inline-block;
+    padding: 4px 10px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 800;
+    text-transform: uppercase;
+    white-space: nowrap;
+    background: #f1f5f9;
+    color: #334155;
+}
+
+.ao-status-pill.delivered,
+.ao-status-pill.completed,
+.ao-status-pill.refund-successful,
+.ao-status-pill.exchange-completed {
+    background: #dcfce7;
+    color: #15803d;
+}
+
+.ao-status-pill.processing,
+.ao-status-pill.confirmed {
+    background: #fef9c3;
+    color: #a16207;
+}
+
+.ao-status-pill.in-transit {
+    background: #dbeafe;
+    color: #1d4ed8;
+}
+
+.ao-status-pill.cancelled {
+    background: #fee2e2;
+    color: #b91c1c;
+}
+
+.ao-status-pill.return-requested,
+.ao-status-pill.exchange-requested,
+.ao-status-pill.pickup-delivery-partner,
+.ao-status-pill.refund-initiated,
+.ao-status-pill.replacement-dispatched {
+    background: #fef3c7;
+    color: #b45309;
+}
+
+.ao-manage-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 6px 11px;
+    border-radius: 8px;
+    background: #ecfdf5;
+    border: 1px solid #a7f3d0;
+    color: #065f46;
+    font-size: 12px;
+    font-weight: 700;
+}
+
+.ao-empty {
+    font-size: 13px;
+    color: #64748b;
+    margin: 0;
+}
+
+.ao-modal-backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(15, 23, 42, 0.65);
+    backdrop-filter: blur(4px);
+    z-index: 2500;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+}
+
+.ao-modal-card {
+    width: 100%;
+    max-width: 440px;
+    background: #ffffff;
+    border-radius: 20px;
+    padding: 24px;
+    box-shadow: 0 24px 60px rgba(15, 23, 42, 0.25);
+    box-sizing: border-box;
+}
+
+.ao-modal-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 16px;
+}
+
+.ao-modal-head h3 {
+    margin: 0;
+    font-size: 18px;
+    font-weight: 800;
+}
+
+.ao-modal-head button {
+    width: 32px;
+    height: 32px;
+    border-radius: 8px;
+    background: #f1f5f9;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.ao-modal-form {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+}
+
+.ao-field {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+}
+
+.ao-field label {
+    font-size: 11px;
+    font-weight: 800;
+    text-transform: uppercase;
+    color: #475569;
+}
+
+.ao-field input,
+.ao-field select {
+    width: 100%;
+    padding: 10px 12px;
+    border-radius: 11px;
+    border: 1.5px solid #e2e8f0;
+    background: #f8fafc;
+    font-size: 13.5px;
+    color: #0f172a;
+    box-sizing: border-box;
+    user-select: text;
+    -webkit-user-select: text;
+}
+
+.ao-modal-actions {
+    display: flex;
+    gap: 10px;
+    margin-top: 4px;
+}
+
+.ao-cancel-btn {
+    flex: 1;
+    padding: 12px;
+    border-radius: 12px;
+    background: #f1f5f9;
+    color: #334155;
+    font-weight: 700;
+}
+
+.ao-save-btn {
+    flex: 1;
+    padding: 12px;
+    border-radius: 12px;
+    background: #065f46;
+    color: #ffffff;
+    font-weight: 800;
+}

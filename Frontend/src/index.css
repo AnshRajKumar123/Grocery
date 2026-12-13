@@ -153,3 +153,9 @@ main {
         padding-bottom: 0 !important;
     }
 }
+
+.app-root-shell.is-auth-route,
+.app-root-shell.is-admin-route {
+    padding-top: 0 !important;
+    padding-bottom: 0 !important;
+}

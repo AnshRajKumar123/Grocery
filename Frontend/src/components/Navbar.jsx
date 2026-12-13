@@ -2,6 +2,7 @@ import React, { useState, useRef, useEffect } from "react";
 import { useLocation } from "react-router-dom";
 import "../styles/Navbar.css";
 import { SECTIONS_DATA, WebImage } from "../assets/asset";
+import { ADMIN_BASE_PATH } from "../services/adminApi";
 import {
     ShoppingBag,
     Search,
@@ -180,6 +181,7 @@ export default function Navbar({
 }) {
     const location = useLocation();
     const isAuthPage = location.pathname === "/auth";
+    const isAdminRoute = location.pathname.startsWith(ADMIN_BASE_PATH);
     const isCheckoutPage = location.pathname === "/checkout";
 
     const [isUserDropdownOpen, setIsUserDropdownOpen] = useState(false);
@@ -239,8 +241,8 @@ export default function Navbar({
         return () => document.removeEventListener("mousedown", handleClickOutside);
     }, []);
 
-    // Hide both top & bottom navbars completely on the Auth page
-    if (isAuthPage) {
+    // Hide both top & bottom navbars completely on the Auth page & Secret Admin Portal
+    if (isAuthPage || isAdminRoute) {
         return null;
     }
 
@@ -329,9 +331,10 @@ export default function Navbar({
                                                 className="mobile-nav-item"
                                                 onClick={() => {
                                                     if (onOpenOrders) onOpenOrders();
+                                                    setIsUserDropdownOpen(false);
                                                 }}
                                             >
-                                                <ClipboardList size={20} /><span>Orders</span>
+                                                <ClipboardList size={15} /><span>Orders</span>
                                             </button>
                                             <button
                                                 type="button"

@@ -15,7 +15,10 @@ import TrackOrderPage from "./components/TrackOrderPage";
 import SplashScreen from "./components/SplashScreen";
 import ScrollToTop from "./components/ScrollToTop";
 import Footer from "./components/Footer";
+import AdminLoginPage from "./adminComponents/AdminLoginPage";
+import AdminDashboard from "./adminComponents/AdminDashboard";
 import { apiService } from "./services/api";
+import { adminApiService, ADMIN_TOKEN_KEY, ADMIN_BASE_PATH } from "./services/adminApi";
 
 // IMPORT SKELETON STYLES GLOBALLY
 import "./styles/Skeleton.css";
@@ -36,6 +39,7 @@ export default function App() {
     const [searchQuery, setSearchQuery] = useState("");
     const [selectedProduct, setSelectedProduct] = useState(null);
     const [currentUser, setCurrentUser] = useState(null);
+    const [currentAdmin, setCurrentAdmin] = useState(null);
     const [activeReceiptOrder, setActiveReceiptOrder] = useState(null);
 
     useEffect(() => {
@@ -90,27 +94,47 @@ export default function App() {
     }, [showSplash]);
 
     useEffect(() => {
-        const checkAuth = async () => {
+        const checkSessions = async () => {
             const token = localStorage.getItem('ksm_token');
-            if (token) {
-                try {
-                    const response = await apiService.getMe();
-                    if (response.ok) {
-                        setCurrentUser(response.data.user);
-                    } else {
-                        localStorage.removeItem('ksm_token');
-                        setCurrentUser(null);
-                    }
-                } catch (error) {
-                    localStorage.removeItem('ksm_token');
-                    setCurrentUser(null);
-                }
-            } else {
-                setCurrentUser(null);
-            }
+            const adminToken = localStorage.getItem(ADMIN_TOKEN_KEY);
+
+            const customerPromise = token
+                ? apiService
+                      .getMe()
+                      .then((res) => {
+                          if (res.ok) setCurrentUser(res.data.user);
+                          else {
+                              localStorage.removeItem('ksm_token');
+                              setCurrentUser(null);
+                          }
+                      })
+                      .catch(() => {
+                          localStorage.removeItem('ksm_token');
+                          setCurrentUser(null);
+                      })
+                : Promise.resolve(setCurrentUser(null));
+
+            const adminPromise = adminToken
+                ? adminApiService
+                      .getMe()
+                      .then((res) => {
+                          if (res.ok) setCurrentAdmin(res.data.admin);
+                          else {
+                              localStorage.removeItem(ADMIN_TOKEN_KEY);
+                              setCurrentAdmin(null);
+                          }
+                      })
+                      .catch(() => {
+                          localStorage.removeItem(ADMIN_TOKEN_KEY);
+                          setCurrentAdmin(null);
+                      })
+                : Promise.resolve(setCurrentAdmin(null));
+
+            await Promise.all([customerPromise, adminPromise]);
             setIsAuthLoading(false);
         };
-        checkAuth();
+
+        checkSessions();
     }, []);
 
     const handleLogout = async () => {
@@ -125,6 +149,12 @@ export default function App() {
         localStorage.removeItem('ksm_token');
         setCurrentUser(null);
         setUnreadAlertsCount(0);
+        navigate('/');
+    };
+
+    const handleAdminLogout = () => {
+        localStorage.removeItem(ADMIN_TOKEN_KEY);
+        setCurrentAdmin(null);
         navigate('/');
     };
 
@@ -181,8 +211,9 @@ export default function App() {
     };
 
     const totalCartCount = cart.reduce((acc, item) => acc + item.quantity, 0);
+    const isAdminRoute = location.pathname.startsWith(ADMIN_BASE_PATH);
 
-    if (showSplash) return <SplashScreen />;
+    if (showSplash && !isAdminRoute) return <SplashScreen />;
 
     if (isAuthLoading) {
         return (
@@ -199,14 +230,16 @@ export default function App() {
     }
 
     const hideFooterOnRoutes = ['/auth'];
-    const showFooter = !hideFooterOnRoutes.includes(location.pathname);
+    const showFooter = !hideFooterOnRoutes.includes(location.pathname) && !isAdminRoute;
 
     const cartTotal = cart.reduce((sum, item) => sum + item.price * item.quantity, 0);
 
     return (
         <div
             className={`app-root-shell ${location.pathname === "/checkout" ? "is-checkout-route" : ""
-                } ${location.pathname === "/auth" ? "is-auth-route" : ""}`}
+                } ${location.pathname === "/auth" ? "is-auth-route" : ""} ${
+                isAdminRoute ? "is-admin-route" : ""
+            }`}
         >
             <ScrollToTop />
 
@@ -319,6 +352,27 @@ export default function App() {
                             onRemoveFromWishlist={(prod) => handleToggleWishlist(prod)}
                         />
                     } />
+
+                    {/* Secret Admin Portal Route (Any guessed /admin or /admin/login redirects to /) */}
+                    <Route
+                        path={ADMIN_BASE_PATH}
+                        element={
+                            currentAdmin ? (
+                                <AdminDashboard
+                                    admin={currentAdmin}
+                                    onAdminLogout={handleAdminLogout}
+                                    onOpenStorefront={() => navigate('/')}
+                                />
+                            ) : (
+                                <AdminLoginPage
+                                    onAdminLoginSuccess={(adminData) => {
+                                        setCurrentAdmin(adminData);
+                                    }}
+                                    onBackToStore={() => navigate('/')}
+                                />
+                            )
+                        }
+                    />
 
                     <Route path="*" element={<Navigate to="/" replace />} />
                 </Routes>

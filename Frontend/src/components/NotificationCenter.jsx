@@ -18,6 +18,12 @@ import {
     Trash2
 } from "lucide-react";
 
+const COUPON_NOTIFICATION_TYPES = new Set([
+    "welcome_coupon",
+    "milestone_coupon",
+    "admin_coupon"
+]);
+
 export default function NotificationCenter({
     isOpen,
     onClose,
@@ -74,9 +80,7 @@ export default function NotificationCenter({
             const res = await apiService.clearActivityNotifications(user.email);
             if (res.ok) {
                 setNotifications((prev) =>
-                    prev.filter(
-                        (n) => n.type === "welcome_coupon" || n.type === "milestone_coupon"
-                    )
+                    prev.filter((n) => COUPON_NOTIFICATION_TYPES.has(n.type))
                 );
             }
         } catch (err) {
@@ -93,14 +97,10 @@ export default function NotificationCenter({
 
     const filteredNotifications = useMemo(() => {
         if (activeFilter === "coupons") {
-            return notifications.filter(
-                (n) => n.type === "welcome_coupon" || n.type === "milestone_coupon"
-            );
+            return notifications.filter((n) => COUPON_NOTIFICATION_TYPES.has(n.type));
         }
         if (activeFilter === "activity") {
-            return notifications.filter(
-                (n) => n.type !== "welcome_coupon" && n.type !== "milestone_coupon"
-            );
+            return notifications.filter((n) => !COUPON_NOTIFICATION_TYPES.has(n.type));
         }
         return notifications;
     }, [notifications, activeFilter]);
@@ -129,6 +129,7 @@ export default function NotificationCenter({
         switch (type) {
             case "welcome_coupon":
             case "milestone_coupon":
+            case "admin_coupon":
                 return <Gift size={18} />;
             case "order_placed":
                 return <ShoppingBag size={18} />;
@@ -270,16 +271,16 @@ export default function NotificationCenter({
                                     </div>
                                     <h4>No Alerts Here Yet</h4>
                                     <p>
-                                        Order updates, login alerts, and milestone coupon cards
-                                        will appear here automatically.
+                                        Order updates, login alerts, and coupon cards will appear
+                                        here automatically.
                                     </p>
                                 </div>
                             ) : (
                                 filteredNotifications.map((item) => {
                                     const hasCoupon =
-                                        (item.type === "welcome_coupon" ||
-                                            item.type === "milestone_coupon") &&
+                                        COUPON_NOTIFICATION_TYPES.has(item.type) &&
                                         item.coupon?.code;
+                                    const minOrd = Number(item.coupon?.minOrderAmount) || 0;
 
                                     return (
                                         <article
@@ -308,11 +309,17 @@ export default function NotificationCenter({
                                                         <div className="notif-coupon-left">
                                                             <span className="notif-coupon-off">
                                                                 {item.coupon.discountPercent}% OFF
+                                                                {minOrd > 0
+                                                                    ? ` · Min ₹${minOrd}`
+                                                                    : ""}
                                                             </span>
                                                             <strong className="notif-coupon-code">
                                                                 {item.coupon.code}
                                                             </strong>
-                                                            <small>{item.coupon.label}</small>
+                                                            <small>
+                                                                {item.coupon.label ||
+                                                                    `${item.coupon.discountPercent}% OFF Reward`}
+                                                            </small>
                                                         </div>
 
                                                         <button
