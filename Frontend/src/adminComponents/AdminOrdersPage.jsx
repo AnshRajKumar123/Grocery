@@ -42,6 +42,34 @@ const ADMIN_CANCEL_REASONS = [
     "Cancelled by Admin upon customer request"
 ];
 
+const AMOUNT_SCALES = [
+    { threshold: 1e21, suffix: "Sx" },
+    { threshold: 1e18, suffix: "Qi" },
+    { threshold: 1e15, suffix: "Qa" },
+    { threshold: 1e12, suffix: "T" },
+    { threshold: 1e9, suffix: "B" },
+    { threshold: 1e6, suffix: "M" }
+];
+
+function formatCompactOrderAmount(val) {
+    const num = Math.max(0, Number(val) || 0);
+    for (const scale of AMOUNT_SCALES) {
+        if (num >= scale.threshold) {
+            const scaled = num / scale.threshold;
+            const clean = scaled
+                .toFixed(2)
+                .replace(/\.00$/, "")
+                .replace(/(\.\d)0$/, "$1");
+            return `₹${clean}${scale.suffix}`;
+        }
+    }
+    return `₹${Math.round(num).toLocaleString("en-IN")}`;
+}
+
+function formatExactOrderAmount(val) {
+    return `₹${Math.max(0, Number(val) || 0).toLocaleString("en-IN")}`;
+}
+
 export default function AdminOrdersPage({ onUnauthorized, onDataMutated }) {
     const [orders, setOrders] = useState([]);
     const [isLoading, setIsLoading] = useState(true);
@@ -296,6 +324,9 @@ export default function AdminOrdersPage({ onUnauthorized, onDataMutated }) {
                                     const canCancel = CANCELLABLE_ORDER_STATUSES.includes(
                                         ord.status
                                     );
+                                    const numTotal = Number(ord.total || 0);
+                                    const isLargeAmount = numTotal >= 1e6;
+                                    const exactAmountText = formatExactOrderAmount(numTotal);
 
                                     return (
                                         <tr key={ord._id}>
@@ -328,12 +359,21 @@ export default function AdminOrdersPage({ onUnauthorized, onDataMutated }) {
                                             </td>
                                             <td>
                                                 <div className="ao-amount-cell">
-                                                    <strong>
-                                                        ₹
-                                                        {Number(ord.total || 0).toLocaleString(
-                                                            "en-IN"
-                                                        )}
+                                                    <strong title={exactAmountText}>
+                                                        {formatCompactOrderAmount(numTotal)}
                                                     </strong>
+                                                    {isLargeAmount && (
+                                                        <small
+                                                            style={{
+                                                                display: "block",
+                                                                fontSize: 10.5,
+                                                                color: "#64748b",
+                                                                fontWeight: 600
+                                                            }}
+                                                        >
+                                                            {exactAmountText}
+                                                        </small>
+                                                    )}
                                                     <span>
                                                         <CreditCard size={11} />{" "}
                                                         {ord.items?.length || 0} items ·{" "}

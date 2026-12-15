@@ -30,6 +30,37 @@ const BAN_REASON_PRESETS = [
     "Violation of Kisan SuperMall store terms"
 ];
 
+const SPEND_SCALES = [
+    { threshold: 1e21, suffix: "Sx" },
+    { threshold: 1e18, suffix: "Qi" },
+    { threshold: 1e15, suffix: "Qa" },
+    { threshold: 1e12, suffix: "T" },
+    { threshold: 1e9, suffix: "B" },
+    { threshold: 1e6, suffix: "M" }
+];
+
+function formatCompactSpend(val) {
+    const num = Math.max(0, Number(val) || 0);
+    for (const scale of SPEND_SCALES) {
+        if (num >= scale.threshold) {
+            const scaled = num / scale.threshold;
+            const clean = scaled.toFixed(2).replace(/\.00$/, "").replace(/(\.\d)0$/, "$1");
+            return `₹${clean}${scale.suffix}`;
+        }
+    }
+    return `₹${num.toLocaleString("en-IN", {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2
+    })}`;
+}
+
+function formatExactSpend(val) {
+    return `₹${Math.max(0, Number(val) || 0).toLocaleString("en-IN", {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2
+    })}`;
+}
+
 export default function AdminCustomersPage({ onUnauthorized }) {
     const [customers, setCustomers] = useState([]);
     const [orders, setOrders] = useState([]);
@@ -38,7 +69,6 @@ export default function AdminCustomersPage({ onUnauthorized }) {
     const [searchQuery, setSearchQuery] = useState("");
     const [inspectedCustomerId, setInspectedCustomerId] = useState(null);
 
-    // Ban Modal State
     const [banTargetCustomer, setBanTargetCustomer] = useState(null);
     const [banReasonInput, setBanReasonInput] = useState(BAN_REASON_PRESETS[0]);
     const [isUpdatingAccount, setIsUpdatingAccount] = useState(false);
@@ -103,11 +133,26 @@ export default function AdminCustomersPage({ onUnauthorized }) {
         );
     }, [inspectedCustomer, orders]);
 
-    const formatDateLabel = (value) => {
-        if (!value) return "Not Available";
+    const formatDateLabel = (value, emptyFallback = "Not Available") => {
+        if (!value) return emptyFallback;
         const d = new Date(value);
-        if (Number.isNaN(d.getTime())) return "Not Available";
+        if (Number.isNaN(d.getTime())) return emptyFallback;
         return d.toLocaleDateString("en-IN", {
+            day: "2-digit",
+            month: "short",
+            year: "numeric"
+        });
+    };
+
+    const formatLastActiveLabel = (cust) => {
+        if (!cust?.lastActiveAt) {
+            return "No activity since signup";
+        }
+        const activeDate = new Date(cust.lastActiveAt);
+        if (Number.isNaN(activeDate.getTime())) {
+            return "No activity since signup";
+        }
+        return activeDate.toLocaleDateString("en-IN", {
             day: "2-digit",
             month: "short",
             year: "numeric"
@@ -231,7 +276,7 @@ export default function AdminCustomersPage({ onUnauthorized }) {
                                     <th>Orders & Spend</th>
                                     <th>Udhar Credit</th>
                                     <th>Account Status</th>
-                                    <th>Joined Date</th>
+                                    <th>Joined / Last Active</th>
                                     <th style={{ textAlign: "right" }}>Controls</th>
                                 </tr>
                             </thead>
@@ -241,6 +286,7 @@ export default function AdminCustomersPage({ onUnauthorized }) {
                                         .trim()
                                         .slice(0, 2)
                                         .toUpperCase();
+                                    const exactSpendText = formatExactSpend(cust.totalSpent);
 
                                     return (
                                         <tr
@@ -259,15 +305,8 @@ export default function AdminCustomersPage({ onUnauthorized }) {
                                             <td className="ac-email-cell">{cust.email}</td>
                                             <td>
                                                 <div className="ac-spend-stack">
-                                                    <strong>
-                                                        ₹
-                                                        {Number(cust.totalSpent || 0).toLocaleString(
-                                                            "en-IN",
-                                                            {
-                                                                minimumFractionDigits: 2,
-                                                                maximumFractionDigits: 2
-                                                            }
-                                                        )}
+                                                    <strong title={exactSpendText}>
+                                                        {formatCompactSpend(cust.totalSpent)}
                                                     </strong>
                                                     <span>
                                                         <ShoppingBag size={11} />{" "}
@@ -308,7 +347,16 @@ export default function AdminCustomersPage({ onUnauthorized }) {
                                                 )}
                                             </td>
                                             <td className="ac-date-cell">
-                                                {formatDateLabel(cust.createdAt)}
+                                                <div>Joined: {formatDateLabel(cust.createdAt)}</div>
+                                                <small
+                                                    style={{
+                                                        display: "block",
+                                                        fontSize: 11,
+                                                        color: "#94a3b8"
+                                                    }}
+                                                >
+                                                    Active: {formatLastActiveLabel(cust)}
+                                                </small>
                                             </td>
                                             <td>
                                                 <div className="ac-row-actions">
@@ -513,7 +561,6 @@ export default function AdminCustomersPage({ onUnauthorized }) {
                                 </div>
                             </div>
 
-                            {/* Quick Admin Controls inside Inspection Modal */}
                             <div className="ac-modal-quick-controls">
                                 <button
                                     type="button"
@@ -552,7 +599,6 @@ export default function AdminCustomersPage({ onUnauthorized }) {
                                 </button>
                             </div>
 
-                            {/* 4 Metric Cards with Fixed Registration & Last Activity Dates */}
                             <div className="ac-stat-cards-grid">
                                 <div className="ac-stat-box">
                                     <div className="ac-stat-icon emerald">
@@ -567,15 +613,8 @@ export default function AdminCustomersPage({ onUnauthorized }) {
                                         <IndianRupee size={16} />
                                     </div>
                                     <span>Total Expenditure</span>
-                                    <strong>
-                                        ₹
-                                        {Number(inspectedCustomer.totalSpent || 0).toLocaleString(
-                                            "en-IN",
-                                            {
-                                                minimumFractionDigits: 2,
-                                                maximumFractionDigits: 2
-                                            }
-                                        )}
+                                    <strong title={formatExactSpend(inspectedCustomer.totalSpent)}>
+                                        {formatCompactSpend(inspectedCustomer.totalSpent)}
                                     </strong>
                                 </div>
 
@@ -592,9 +631,7 @@ export default function AdminCustomersPage({ onUnauthorized }) {
                                         <Clock size={16} />
                                     </div>
                                     <span>Last Profile Activity</span>
-                                    <strong>
-                                        {formatDateLabel(inspectedCustomer.lastActiveAt)}
-                                    </strong>
+                                    <strong>{formatLastActiveLabel(inspectedCustomer)}</strong>
                                 </div>
                             </div>
 
@@ -649,7 +686,9 @@ export default function AdminCustomersPage({ onUnauthorized }) {
                                                     </small>
                                                 </div>
                                                 <div className="ac-order-row-right">
-                                                    <strong>₹{ord.total}</strong>
+                                                    <strong title={formatExactSpend(ord.total)}>
+                                                        {formatCompactSpend(ord.total)}
+                                                    </strong>
                                                     <span className="ac-order-status-tag">
                                                         {ord.status}
                                                     </span>

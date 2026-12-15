@@ -309,7 +309,6 @@ router.get('/orders', verifyAdmin, async (req, res) => {
     }
 });
 
-// Replace the PUT /orders/:orderId handler in Backend/routes/admin.js with this:
 router.put('/orders/:orderId', verifyAdmin, async (req, res) => {
     try {
         const { orderId } = req.params;
@@ -534,48 +533,133 @@ router.delete('/products/:productId', verifyAdmin, async (req, res) => {
 });
 
 // ==========================================
-// CUSTOMERS ROUTE: GET /customers
-// ==========================================
-// ==========================================
 // CUSTOMERS ROUTES: GET / PUT Udhar / PUT Ban
 // ==========================================
 router.get('/customers', verifyAdmin, async (req, res) => {
     try {
-        const [users, orders] = await Promise.all([
+        const [users, orders, userNotifs] = await Promise.all([
             User.find({}).select('-password').sort({ createdAt: -1 }).lean(),
-            Order.find({}).lean()
+            Order.find({}).lean(),
+            Notification.find({})
+                .select('userEmail type createdAt')
+                .lean()
         ]);
 
         const orderAgg = {};
         for (const ord of orders) {
-            if (ord.status === 'Cancelled' || !ord.userEmail) continue;
+            if (!ord.userEmail) continue;
             const key = ord.userEmail.toLowerCase();
             if (!orderAgg[key]) {
-                orderAgg[key] = { validOrders: 0, totalSpent: 0, lastOrderAt: null };
+                orderAgg[key] = {
+                    validOrders: 0,
+                    totalSpent: 0,
+                    firstOrderAt: null,
+                    lastOrderAt: null
+                };
             }
-            orderAgg[key].validOrders += 1;
-            orderAgg[key].totalSpent += Number(ord.total) || 0;
+            if (ord.status !== 'Cancelled') {
+                orderAgg[key].validOrders += 1;
+                orderAgg[key].totalSpent += Number(ord.total) || 0;
+            }
+            if (ord.createdAt) {
+                const ordDate = new Date(ord.createdAt);
+                if (!Number.isNaN(ordDate.getTime())) {
+                    if (!orderAgg[key].firstOrderAt || ordDate < new Date(orderAgg[key].firstOrderAt)) {
+                        orderAgg[key].firstOrderAt = ord.createdAt;
+                    }
+                    if (!orderAgg[key].lastOrderAt || ordDate > new Date(orderAgg[key].lastOrderAt)) {
+                        orderAgg[key].lastOrderAt = ord.createdAt;
+                    }
+                }
+            }
+        }
+
+        const notifMap = {};
+        const ACTIVITY_TYPES = new Set([
+            'login',
+            'logout',
+            'order_placed',
+            'return_requested',
+            'exchange_requested'
+        ]);
+
+        for (const n of userNotifs) {
+            if (!n.userEmail || !n.createdAt) continue;
+            const key = n.userEmail.toLowerCase();
+            const nDate = new Date(n.createdAt);
+            if (Number.isNaN(nDate.getTime())) continue;
+
+            if (!notifMap[key]) {
+                notifMap[key] = { firstNotifAt: null, lastActivityNotifAt: null };
+            }
+            if (!notifMap[key].firstNotifAt || nDate < new Date(notifMap[key].firstNotifAt)) {
+                notifMap[key].firstNotifAt = n.createdAt;
+            }
             if (
-                !orderAgg[key].lastOrderAt ||
-                new Date(ord.createdAt) > new Date(orderAgg[key].lastOrderAt)
+                ACTIVITY_TYPES.has(n.type) &&
+                (!notifMap[key].lastActivityNotifAt ||
+                    nDate > new Date(notifMap[key].lastActivityNotifAt))
             ) {
-                orderAgg[key].lastOrderAt = ord.createdAt;
+                notifMap[key].lastActivityNotifAt = n.createdAt;
             }
         }
 
         const customers = users.map((u) => {
-            const stats = orderAgg[(u.email || '').toLowerCase()] || {
+            const emailKey = (u.email || '').toLowerCase();
+            const stats = orderAgg[emailKey] || {
                 validOrders: 0,
                 totalSpent: 0,
+                firstOrderAt: null,
                 lastOrderAt: null
             };
+            const notifs = notifMap[emailKey] || {
+                firstNotifAt: null,
+                lastActivityNotifAt: null
+            };
+
+            const objectIdDate =
+                u._id && typeof u._id.getTimestamp === 'function'
+                    ? u._id.getTimestamp()
+                    : null;
+
+            // Earliest known timestamp = true account registration date
+            const registrationCandidates = [
+                u.createdAt,
+                objectIdDate,
+                stats.firstOrderAt,
+                notifs.firstNotifAt
+            ]
+                .filter(Boolean)
+                .map((d) => new Date(d))
+                .filter((d) => !Number.isNaN(d.getTime()));
+
+            const trueJoinedDate =
+                registrationCandidates.length > 0
+                    ? new Date(Math.min(...registrationCandidates.map((d) => d.getTime())))
+                    : null;
+
+            // Latest customer-initiated action = true last activity date
+            const activityCandidates = [
+                u.lastActiveAt,
+                stats.lastOrderAt,
+                notifs.lastActivityNotifAt
+            ]
+                .filter(Boolean)
+                .map((d) => new Date(d))
+                .filter((d) => !Number.isNaN(d.getTime()));
+
+            const latestRealActivity =
+                activityCandidates.length > 0
+                    ? new Date(Math.max(...activityCandidates.map((d) => d.getTime())))
+                    : null;
+
             const autoUnlocked = stats.validOrders > 10;
             const isUdharUnlocked = Boolean(u.udharEnabled) || autoUnlocked;
 
             return {
                 ...u,
-                createdAt: u.createdAt || u._id.getTimestamp(),
-                lastActiveAt: u.lastActiveAt || stats.lastOrderAt || u.createdAt || u._id.getTimestamp(),
+                createdAt: trueJoinedDate,
+                lastActiveAt: latestRealActivity,
                 validOrders: stats.validOrders,
                 totalSpent: stats.totalSpent,
                 isUdharUnlocked,
@@ -595,24 +679,27 @@ router.get('/customers', verifyAdmin, async (req, res) => {
 router.put('/customers/:userId/udhar', verifyAdmin, async (req, res) => {
     try {
         const { enabled } = req.body;
-        const user = await User.findById(req.params.userId);
-        if (!user) return res.status(404).json({ message: 'Customer not found.' });
+        const nextEnabled = Boolean(enabled);
 
-        user.udharEnabled = Boolean(enabled);
-        await user.save();
+        const user = await User.findByIdAndUpdate(
+            req.params.userId,
+            { $set: { udharEnabled: nextEnabled } },
+            { new: true }
+        );
+        if (!user) return res.status(404).json({ message: 'Customer not found.' });
 
         await Notification.create({
             userEmail: user.email,
             type: 'udhar_updated',
-            title: user.udharEnabled ? 'Udhar (Pay Later) Enabled!' : 'Udhar Credit Disabled',
-            message: user.udharEnabled
+            title: nextEnabled ? 'Udhar (Pay Later) Enabled!' : 'Udhar Credit Disabled',
+            message: nextEnabled
                 ? 'Store Admin has enabled 15-day Udhar (Pay Later) credit on your account.'
                 : 'Store Admin has disabled the Udhar (Pay Later) facility on your account.'
         });
 
         res.status(200).json({
-            message: `Udhar ${user.udharEnabled ? 'enabled' : 'disabled'} for ${user.name}.`,
-            udharEnabled: user.udharEnabled
+            message: `Udhar ${nextEnabled ? 'enabled' : 'disabled'} for ${user.name}.`,
+            udharEnabled: nextEnabled
         });
     } catch (err) {
         console.error('Toggle Customer Udhar Error:', err);
@@ -623,19 +710,26 @@ router.put('/customers/:userId/udhar', verifyAdmin, async (req, res) => {
 router.put('/customers/:userId/ban', verifyAdmin, async (req, res) => {
     try {
         const { isBanned, reason = '' } = req.body;
-        const user = await User.findById(req.params.userId);
-        if (!user) return res.status(404).json({ message: 'Customer not found.' });
-
         const nextBanned = Boolean(isBanned);
+
         if (nextBanned && !String(reason).trim()) {
             return res.status(400).json({ message: 'Please provide a reason for banning this user.' });
         }
 
         const cleanReason = nextBanned ? String(reason).trim() : '';
-        user.isBanned = nextBanned;
-        user.banReason = cleanReason;
-        user.bannedAt = nextBanned ? new Date() : null;
-        await user.save();
+
+        const user = await User.findByIdAndUpdate(
+            req.params.userId,
+            {
+                $set: {
+                    isBanned: nextBanned,
+                    banReason: cleanReason,
+                    bannedAt: nextBanned ? new Date() : null
+                }
+            },
+            { new: true }
+        );
+        if (!user) return res.status(404).json({ message: 'Customer not found.' });
 
         await Notification.create({
             userEmail: user.email,
@@ -650,8 +744,8 @@ router.put('/customers/:userId/ban', verifyAdmin, async (req, res) => {
             message: nextBanned
                 ? `${user.name} has been banned and notified.`
                 : `${user.name}'s account has been unbanned.`,
-            isBanned: user.isBanned,
-            banReason: user.banReason
+            isBanned: nextBanned,
+            banReason: cleanReason
         });
     } catch (err) {
         console.error('Ban Customer Error:', err);
