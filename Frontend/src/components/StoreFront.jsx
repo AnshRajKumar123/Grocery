@@ -2,26 +2,85 @@ import React, { useState, useEffect, useMemo } from "react";
 import "../styles/StoreFront.css";
 import ProductCard from "./ProductCard";
 import { SECTIONS_DATA, PRODUCTS_CATALOG } from "../assets/asset";
+import { apiService } from "../services/api";
 import { Sparkles, ShieldCheck, Tag, Truck, Award } from "lucide-react";
 
-export default function StoreFront({ activeSection, searchQuery, onAddToCart, onSelectProduct, wishlist, onToggleWishlist }) {
+export default function StoreFront({
+    activeSection,
+    searchQuery,
+    onAddToCart,
+    onSelectProduct,
+    wishlist,
+    onToggleWishlist
+}) {
     const [isLoading, setIsLoading] = useState(true);
+    const [dbProducts, setDbProducts] = useState([]);
 
-    // Simulate Network Load for Skeletons
+    useEffect(() => {
+        let isMounted = true;
+        const loadStoreProducts = async () => {
+            try {
+                const res = await apiService.getStoreProducts({
+                    forceRefresh: true,
+                    onBackgroundUpdate: (fresh) => {
+                        if (isMounted && fresh?.ok) {
+                            setDbProducts(fresh.data.products || []);
+                        }
+                    }
+                });
+                if (isMounted && res.ok) {
+                    setDbProducts(res.data.products || []);
+                }
+            } catch (err) {
+                console.error("Failed to sync store products:", err);
+            }
+        };
+        loadStoreProducts();
+        return () => {
+            isMounted = false;
+        };
+    }, [activeSection]);
+
     useEffect(() => {
         setIsLoading(true);
         const timer = setTimeout(() => {
             setIsLoading(false);
-        }, 800); // 800ms simulated load
+        }, 450);
         return () => clearTimeout(timer);
     }, [activeSection]);
 
     const currentSectionMeta = SECTIONS_DATA.find((s) => s.id === activeSection);
-    const currentProducts = PRODUCTS_CATALOG[activeSection] || [];
 
-    const filteredProducts = currentProducts.filter((p) =>
-        p.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        p.category.toLowerCase().includes(searchQuery.toLowerCase())
+    const currentProducts = useMemo(() => {
+        const baseList = PRODUCTS_CATALOG[activeSection] || [];
+        const dbMap = new Map(dbProducts.map((p) => [p.id, p]));
+        const merged = [];
+
+        for (const item of baseList) {
+            if (dbMap.has(item.id)) {
+                const override = dbMap.get(item.id);
+                dbMap.delete(item.id);
+                if (!override.isDeleted) {
+                    merged.push(override);
+                }
+            } else {
+                merged.push(item);
+            }
+        }
+
+        for (const newProd of dbMap.values()) {
+            if (newProd.section === activeSection && !newProd.isDeleted) {
+                merged.unshift(newProd);
+            }
+        }
+
+        return merged;
+    }, [activeSection, dbProducts]);
+
+    const filteredProducts = currentProducts.filter(
+        (p) =>
+            p.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+            p.category.toLowerCase().includes(searchQuery.toLowerCase())
     );
 
     const bestSellers = useMemo(() => {
@@ -64,7 +123,7 @@ export default function StoreFront({ activeSection, searchQuery, onAddToCart, on
                     </div>
                     <div className="horizontal-product-scroller">
                         {isLoading ? (
-                            [1, 2, 3, 4].map(n => (
+                            [1, 2, 3, 4].map((n) => (
                                 <div className="scroller-card-wrapper" key={n}>
                                     <div className="skeleton-box" style={{ width: '100%', height: '380px', borderRadius: '16px' }}></div>
                                 </div>
@@ -76,7 +135,7 @@ export default function StoreFront({ activeSection, searchQuery, onAddToCart, on
                                         product={prod}
                                         onAddToCart={onAddToCart}
                                         onSelectProduct={onSelectProduct}
-                                        isWishlisted={wishlist.some(w => w.id === prod.id)}
+                                        isWishlisted={wishlist.some((w) => w.id === prod.id)}
                                         onToggleWishlist={onToggleWishlist}
                                         isBestSeller={true}
                                     />
@@ -98,7 +157,7 @@ export default function StoreFront({ activeSection, searchQuery, onAddToCart, on
 
                 {isLoading ? (
                     <div className="product-grid-display">
-                        {[1, 2, 3, 4, 5, 6, 7, 8].map(n => (
+                        {[1, 2, 3, 4, 5, 6, 7, 8].map((n) => (
                             <div key={n} className="skeleton-box" style={{ width: '100%', height: '380px', borderRadius: '16px' }}></div>
                         ))}
                     </div>
@@ -117,7 +176,7 @@ export default function StoreFront({ activeSection, searchQuery, onAddToCart, on
                                     product={prod}
                                     onAddToCart={onAddToCart}
                                     onSelectProduct={onSelectProduct}
-                                    isWishlisted={wishlist.some(w => w.id === prod.id)}
+                                    isWishlisted={wishlist.some((w) => w.id === prod.id)}
                                     onToggleWishlist={onToggleWishlist}
                                     isBestSeller={isBS}
                                 />

@@ -1149,4 +1149,57 @@ router.post('/wishlist', async (req, res) => {
     }
 });
 
+// ==========================================
+// Public Storefront Products Route (Syncs Admin Changes to Storefront)
+// ==========================================
+router.get('/products', async (req, res) => {
+    try {
+        const products = await Product.find({}).sort({ createdAt: -1 }).lean();
+        res.status(200).json({ products });
+    } catch (err) {
+        console.error('Public Products Fetch Error:', err);
+        res.status(500).json({ message: 'Server error fetching store products' });
+    }
+});
+
+// Settle Udhar (Pay Later) Order + Any Overdue Fine
+router.put('/orders/:orderId/pay-udhar', async (req, res) => {
+    try {
+        const { orderId } = req.params;
+        const { paymentId = '', finePaid = 0 } = req.body;
+
+        const order = await Order.findOne({ orderId: String(orderId) });
+        if (!order) {
+            return res.status(404).json({ message: 'Order not found' });
+        }
+
+        if (order.udharSettled) {
+            return res.status(200).json({ message: 'Udhar already paid for this order', order });
+        }
+
+        const cleanFine = Math.max(0, Number(finePaid) || 0);
+        order.udharSettled = true;
+        order.udharPaidAt = new Date();
+        order.udharPaymentId = String(paymentId || '');
+        order.udharFinePaid = cleanFine;
+
+        await order.save();
+
+        await Notification.create({
+            userEmail: order.userEmail,
+            type: 'udhar_settled',
+            title: 'Udhar Payment Received!',
+            message: `Thank you! Udhar dues of ₹${order.total + cleanFine}${
+                cleanFine > 0 ? ` (incl. ₹${cleanFine} late fine)` : ''
+            } for Order #${order.orderId} have been settled.`,
+            orderId: String(order.orderId)
+        });
+
+        res.status(200).json({ message: 'Udhar payment settled successfully', order });
+    } catch (err) {
+        console.error('Pay Udhar Error:', err);
+        res.status(500).json({ message: 'Server error settling Udhar payment' });
+    }
+});
+
 module.exports = router;

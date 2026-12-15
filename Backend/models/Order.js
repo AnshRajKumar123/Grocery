@@ -10,7 +10,8 @@ const OrderSchema = new mongoose.Schema({
             quantity: Number,
             price: Number,
             image: String,
-            returnPolicy: { type: String, default: 'both' }
+            returnPolicy: { type: String, default: 'both' },
+            returnWindowDays: { type: Number, default: 7 }
         }
     ],
     total: { type: Number, required: true },
@@ -35,6 +36,9 @@ const OrderSchema = new mongoose.Schema({
         default: 'Processing'
     },
     cancelReason: { type: String, default: '' },
+    deliveredAt: { type: Date, default: null },
+    returnWindowDays: { type: Number, default: null },
+    adminNotes: { type: String, default: '' },
     returnRequest: {
         type: {
             type: String,
@@ -55,6 +59,10 @@ const OrderSchema = new mongoose.Schema({
     paymentMethod: { type: String, default: 'Cash on Delivery' },
     razorpayPaymentId: { type: String, default: '' },
     codConfirmed: { type: Boolean, default: false },
+    udharSettled: { type: Boolean, default: false },
+    udharPaidAt: { type: Date, default: null },
+    udharPaymentId: { type: String, default: '' },
+    udharFinePaid: { type: Number, default: 0 },
     createdAt: { type: Date, default: Date.now }
 });
 

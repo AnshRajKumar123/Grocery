@@ -141,6 +141,10 @@ export default function NotificationCenter({
                 return <LogIn size={18} />;
             case "logout":
                 return <LogOut size={18} />;
+            case "order_cancelled":
+                return <XCircle size={18} />;
+            case "udhar_settled":
+                return <CheckCircle2 size={18} />;
             default:
                 return <Bell size={18} />;
         }
@@ -216,9 +220,8 @@ export default function NotificationCenter({
                                     <button
                                         key={tab.id}
                                         type="button"
-                                        className={`notif-pill-tab ${
-                                            activeFilter === tab.id ? "active" : ""
-                                        }`}
+                                        className={`notif-pill-tab ${activeFilter === tab.id ? "active" : ""
+                                            }`}
                                         onClick={() => setActiveFilter(tab.id)}
                                     >
                                         {tab.label}
@@ -285,9 +288,8 @@ export default function NotificationCenter({
                                     return (
                                         <article
                                             key={item._id}
-                                            className={`notif-card type-${item.type} ${
-                                                !item.isRead ? "unread" : ""
-                                            }`}
+                                            className={`notif-card type-${item.type} ${!item.isRead ? "unread" : ""
+                                                }`}
                                         >
                                             <div className={`notif-type-badge ${item.type}`}>
                                                 {renderTypeIcon(item.type)}
@@ -324,11 +326,10 @@ export default function NotificationCenter({
 
                                                         <button
                                                             type="button"
-                                                            className={`notif-copy-coupon-btn ${
-                                                                copiedCode === item.coupon.code
+                                                            className={`notif-copy-coupon-btn ${copiedCode === item.coupon.code
                                                                     ? "copied"
                                                                     : ""
-                                                            }`}
+                                                                }`}
                                                             onClick={() =>
                                                                 handleCopyCoupon(item.coupon.code)
                                                             }

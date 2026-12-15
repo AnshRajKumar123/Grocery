@@ -121,7 +121,7 @@ router.get('/dashboard', verifyAdmin, async (req, res) => {
         const [orders, users, dbProductsCount, activeCouponsCount] = await Promise.all([
             Order.find({}).sort({ createdAt: -1 }).lean(),
             User.find({}).select('name email phone createdAt').sort({ createdAt: -1 }).lean(),
-            Product.countDocuments({}).catch(() => 0),
+            Product.countDocuments({ isDeleted: { $ne: true } }).catch(() => 0),
             Coupon.countDocuments({ isActive: true }).catch(() => 0)
         ]);
 
@@ -297,7 +297,7 @@ router.get('/dashboard', verifyAdmin, async (req, res) => {
 });
 
 // ==========================================
-// ORDERS ROUTES: GET /orders
+// ORDERS ROUTES: GET /orders & PUT /orders/:orderId
 // ==========================================
 router.get('/orders', verifyAdmin, async (req, res) => {
     try {
@@ -306,6 +306,83 @@ router.get('/orders', verifyAdmin, async (req, res) => {
     } catch (err) {
         console.error('Admin Orders Fetch Error:', err);
         res.status(500).json({ message: 'Failed to fetch orders.' });
+    }
+});
+
+// Replace the PUT /orders/:orderId handler in Backend/routes/admin.js with this:
+router.put('/orders/:orderId', verifyAdmin, async (req, res) => {
+    try {
+        const { orderId } = req.params;
+        const {
+            returnWindowDays,
+            status,
+            deliveryEstimate,
+            adminNotes,
+            cancelReason
+        } = req.body;
+
+        const order = await Order.findOne({ orderId: String(orderId) });
+        if (!order) {
+            return res.status(404).json({ message: 'Order not found.' });
+        }
+
+        const prevStatus = order.status;
+        const CANCELLABLE_STATUSES = ['Processing', 'Confirmed', 'In Transit'];
+
+        if (returnWindowDays !== undefined) {
+            order.returnWindowDays =
+                returnWindowDays === null || returnWindowDays === ''
+                    ? null
+                    : Number(returnWindowDays);
+        }
+
+        if (typeof deliveryEstimate === 'string') {
+            order.deliveryEstimate = deliveryEstimate;
+        }
+
+        if (typeof adminNotes === 'string') {
+            order.adminNotes = adminNotes;
+        }
+
+        if (typeof status === 'string' && status.trim()) {
+            const nextStatus = status.trim();
+
+            if (nextStatus === 'Cancelled' && prevStatus !== 'Cancelled') {
+                if (!CANCELLABLE_STATUSES.includes(prevStatus)) {
+                    return res.status(400).json({
+                        message: `Cannot cancel an order that is already "${prevStatus}".`
+                    });
+                }
+
+                const finalReason =
+                    (cancelReason && String(cancelReason).trim()) ||
+                    'Cancelled by Kisan SuperMall Admin';
+
+                order.status = 'Cancelled';
+                order.cancelReason = finalReason;
+
+                if (order.userEmail) {
+                    await Notification.create({
+                        userEmail: order.userEmail,
+                        type: 'order_cancelled',
+                        title: 'Order Cancelled by Store Admin',
+                        message: `Your Order #${order.orderId} was cancelled by Kisan SuperMall. Reason: ${finalReason}`,
+                        orderId: String(order.orderId)
+                    });
+                }
+            } else {
+                order.status = nextStatus;
+                if ((nextStatus === 'Delivered' || nextStatus === 'Completed') && !order.deliveredAt) {
+                    order.deliveredAt = new Date();
+                }
+            }
+        }
+
+        await order.save();
+        res.status(200).json({ message: 'Order updated successfully', order });
+    } catch (err) {
+        console.error('Admin Order Update Error:', err);
+        res.status(500).json({ message: 'Server error updating order.' });
     }
 });
 
@@ -373,7 +450,8 @@ router.post('/products', verifyAdmin, async (req, res) => {
                 ? returnPolicy
                 : 'both',
             returnWindowDays: Math.max(0, Number(returnWindowDays) || 0),
-            description: String(description).trim()
+            description: String(description).trim(),
+            isDeleted: false
         });
 
         await newProduct.save();
@@ -399,7 +477,8 @@ router.put('/products/:productId', verifyAdmin, async (req, res) => {
             images,
             returnPolicy,
             returnWindowDays,
-            description
+            description,
+            isDeleted
         } = req.body;
 
         const cleanImages = Array.isArray(images) ? images.filter(Boolean) : [];
@@ -427,7 +506,8 @@ router.put('/products/:productId', verifyAdmin, async (req, res) => {
                         ? returnPolicy
                         : 'both',
                     returnWindowDays: Math.max(0, Number(returnWindowDays) || 0),
-                    description: String(description).trim()
+                    description: String(description).trim(),
+                    isDeleted: Boolean(isDeleted)
                 }
             },
             { new: true, upsert: true }

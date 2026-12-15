@@ -37,6 +37,7 @@ const ProductSchema = new mongoose.Schema({
         min: 0
     },
     description: { type: String, required: true },
+    isDeleted: { type: Boolean, default: false },
     createdAt: { type: Date, default: Date.now }
 });
 

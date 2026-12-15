@@ -1,3 +1,5 @@
+import { invalidateCache } from './cache';
+
 const BASE_URL = (import.meta.env.VITE_API_URL || 'http://localhost:5001/api').replace(/\/$/, '');
 
 export const ADMIN_TOKEN_KEY = 'ksm_admin_token';
@@ -56,11 +58,16 @@ export const adminApiService = {
     },
 
     updateOrderAdmin: async (orderId, updates) => {
-        const res = await fetch(`${BASE_URL}/auth/orders/${orderId}/admin-update`, {
+        const res = await fetch(`${BASE_URL}/admin/orders/${encodeURIComponent(orderId)}`, {
             method: 'PUT',
             headers: getAdminHeaders(),
             body: JSON.stringify(updates)
         });
+        if (res.ok) {
+            invalidateCache('orders:');
+            invalidateCache(`track:${orderId}`);
+            invalidateCache('notifications:');
+        }
         return { ok: res.ok, status: res.status, data: await res.json() };
     },
 
@@ -79,6 +86,9 @@ export const adminApiService = {
             headers: getAdminHeaders(),
             body: JSON.stringify(productData)
         });
+        if (res.ok) {
+            invalidateCache('store:products');
+        }
         return { ok: res.ok, status: res.status, data: await res.json() };
     },
 
@@ -88,6 +98,9 @@ export const adminApiService = {
             headers: getAdminHeaders(),
             body: JSON.stringify(productData)
         });
+        if (res.ok) {
+            invalidateCache('store:products');
+        }
         return { ok: res.ok, status: res.status, data: await res.json() };
     },
 
@@ -96,6 +109,9 @@ export const adminApiService = {
             method: 'DELETE',
             headers: getAdminHeaders()
         });
+        if (res.ok) {
+            invalidateCache('store:products');
+        }
         return { ok: res.ok, status: res.status, data: await res.json() };
     },
 
@@ -123,6 +139,9 @@ export const adminApiService = {
             headers: getAdminHeaders(),
             body: JSON.stringify(couponData)
         });
+        if (res.ok) {
+            invalidateCache('notifications:');
+        }
         return { ok: res.ok, status: res.status, data: await res.json() };
     },
 

@@ -103,6 +103,22 @@ export const apiService = {
     },
 
     // ==========================================
+    // STOREFRONT PRODUCTS SYNC (CACHED)
+    // ==========================================
+    getStoreProducts: async (options = {}) => {
+        return fetchWithCache(
+            'store:products',
+            async () => {
+                const res = await fetch(`${BASE_URL}/auth/products`, {
+                    method: 'GET'
+                });
+                return { ok: res.ok, status: res.status, data: await res.json() };
+            },
+            { freshTtlMs: 15 * 1000, maxTtlMs: 2 * 60 * 1000, ...options }
+        );
+    },
+
+    // ==========================================
     // NOTIFICATION CENTER METHODS (CACHED)
     // ==========================================
     getNotifications: async (email, options = {}) => {
@@ -263,5 +279,20 @@ export const apiService = {
             method: 'POST', headers: getAuthHeaders(), body: JSON.stringify(paymentData)
         });
         return { ok: res.ok, status: res.status, data: await res.json() };
-    }
+    },
+
+    payUdharOrder: async (orderId, payload) => {
+        const res = await fetch(`${BASE_URL}/auth/orders/${encodeURIComponent(orderId)}/pay-udhar`, {
+            method: 'PUT',
+            headers: getAuthHeaders(),
+            body: JSON.stringify(payload)
+        });
+        if (res.ok) {
+            invalidateCache('orders:');
+            invalidateCache(`track:${orderId}`);
+            invalidateCache('notifications:');
+        }
+        return { ok: res.ok, status: res.status, data: await res.json() };
+    },
+
 };

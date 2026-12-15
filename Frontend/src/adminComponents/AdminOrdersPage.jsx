@@ -4,7 +4,9 @@ import {
     Clock,
     SlidersHorizontal,
     X,
-    RotateCcw
+    RotateCcw,
+    XCircle,
+    AlertTriangle
 } from "lucide-react";
 import { adminApiService } from "../services/adminApi";
 import "../adminStyles/AdminOrdersPage.css";
@@ -24,6 +26,15 @@ const STATUS_OPTIONS = [
     "Exchange Completed"
 ];
 
+const CANCELLABLE_ORDER_STATUSES = ["Processing", "Confirmed", "In Transit"];
+
+const ADMIN_CANCEL_REASONS = [
+    "Out of stock at local hub",
+    "Delivery address outside service zone",
+    "Unable to reach customer on phone",
+    "Cancelled by Admin upon customer request"
+];
+
 export default function AdminOrdersPage({ onUnauthorized, onDataMutated }) {
     const [orders, setOrders] = useState([]);
     const [isLoading, setIsLoading] = useState(true);
@@ -35,6 +46,7 @@ export default function AdminOrdersPage({ onUnauthorized, onDataMutated }) {
     const [editReturnDays, setEditReturnDays] = useState("7");
     const [editDeliveryEst, setEditDeliveryEst] = useState("");
     const [editAdminNotes, setEditAdminNotes] = useState("");
+    const [editCancelReason, setEditCancelReason] = useState("");
     const [isSaving, setIsSaving] = useState(false);
 
     const fetchOrders = async () => {
@@ -60,7 +72,7 @@ export default function AdminOrdersPage({ onUnauthorized, onDataMutated }) {
     const filteredOrders = useMemo(() => {
         return orders.filter((o) => {
             if (statusFilter === "active") {
-                if (!["Processing", "Confirmed", "In Transit"].includes(o.status)) return false;
+                if (!CANCELLABLE_ORDER_STATUSES.includes(o.status)) return false;
             } else if (statusFilter === "delivered") {
                 if (!["Delivered", "Completed"].includes(o.status)) return false;
             } else if (statusFilter === "returns") {
@@ -90,19 +102,30 @@ export default function AdminOrdersPage({ onUnauthorized, onDataMutated }) {
         });
     }, [orders, statusFilter, searchQuery]);
 
-    const openEditModal = (ord) => {
+    const openEditModal = (ord, forceCancelMode = false) => {
+        const canCancelThisOrder = CANCELLABLE_ORDER_STATUSES.includes(ord.status);
+        const shouldCancel = forceCancelMode && canCancelThisOrder;
+
         setEditingOrder(ord);
-        setEditStatus(ord.status || "Processing");
+        setEditStatus(shouldCancel ? "Cancelled" : ord.status || "Processing");
         setEditReturnDays(
             typeof ord.returnWindowDays === "number" ? String(ord.returnWindowDays) : "7"
         );
         setEditDeliveryEst(ord.deliveryEstimate || "");
         setEditAdminNotes(ord.adminNotes || "");
+        setEditCancelReason(
+            ord.cancelReason || (shouldCancel ? ADMIN_CANCEL_REASONS[0] : "")
+        );
     };
 
     const handleSave = async (e) => {
         e.preventDefault();
         if (!editingOrder || isSaving) return;
+
+        if (editStatus === "Cancelled" && !editCancelReason.trim()) {
+            alert("Please enter a reason for cancelling this order.");
+            return;
+        }
 
         setIsSaving(true);
         try {
@@ -110,7 +133,8 @@ export default function AdminOrdersPage({ onUnauthorized, onDataMutated }) {
                 status: editStatus,
                 returnWindowDays: editReturnDays === "" ? null : Number(editReturnDays),
                 deliveryEstimate: editDeliveryEst,
-                adminNotes: editAdminNotes
+                adminNotes: editAdminNotes,
+                cancelReason: editStatus === "Cancelled" ? editCancelReason.trim() : ""
             });
             if (res.ok) {
                 setEditingOrder(null);
@@ -125,6 +149,17 @@ export default function AdminOrdersPage({ onUnauthorized, onDataMutated }) {
             setIsSaving(false);
         }
     };
+
+    const availableModalStatuses = useMemo(() => {
+        if (!editingOrder) return STATUS_OPTIONS;
+        if (
+            CANCELLABLE_ORDER_STATUSES.includes(editingOrder.status) ||
+            editingOrder.status === "Cancelled"
+        ) {
+            return STATUS_OPTIONS;
+        }
+        return STATUS_OPTIONS.filter((st) => st !== "Cancelled");
+    }, [editingOrder]);
 
     return (
         <div className="ao-page-stack">
@@ -183,6 +218,9 @@ export default function AdminOrdersPage({ onUnauthorized, onDataMutated }) {
                                         typeof ord.returnWindowDays === "number"
                                             ? ord.returnWindowDays
                                             : 7;
+                                    const isCancelled = ord.status === "Cancelled";
+                                    const canCancel = CANCELLABLE_ORDER_STATUSES.includes(ord.status);
+
                                     return (
                                         <tr key={ord._id}>
                                             <td>
@@ -207,6 +245,11 @@ export default function AdminOrdersPage({ onUnauthorized, onDataMutated }) {
                                                         {ord.returnRequest.reason}
                                                     </small>
                                                 )}
+                                                {isCancelled && ord.cancelReason && (
+                                                    <small className="ao-cancel-note">
+                                                        Reason: {ord.cancelReason}
+                                                    </small>
+                                                )}
                                             </td>
                                             <td>
                                                 <span className="ao-days-badge">
@@ -223,13 +266,25 @@ export default function AdminOrdersPage({ onUnauthorized, onDataMutated }) {
                                                 </span>
                                             </td>
                                             <td>
-                                                <button
-                                                    type="button"
-                                                    className="ao-manage-btn"
-                                                    onClick={() => openEditModal(ord)}
-                                                >
-                                                    <SlidersHorizontal size={13} /> Edit
-                                                </button>
+                                                <div className="ao-row-actions">
+                                                    <button
+                                                        type="button"
+                                                        className="ao-manage-btn"
+                                                        onClick={() => openEditModal(ord, false)}
+                                                    >
+                                                        <SlidersHorizontal size={13} /> Edit
+                                                    </button>
+                                                    {canCancel && (
+                                                        <button
+                                                            type="button"
+                                                            className="ao-admin-cancel-btn"
+                                                            onClick={() => openEditModal(ord, true)}
+                                                            title="Cancel Order from Admin"
+                                                        >
+                                                            <XCircle size={13} /> Cancel
+                                                        </button>
+                                                    )}
+                                                </div>
                                             </td>
                                         </tr>
                                     );
@@ -258,15 +313,51 @@ export default function AdminOrdersPage({ onUnauthorized, onDataMutated }) {
                                 <label>Order Status</label>
                                 <select
                                     value={editStatus}
-                                    onChange={(e) => setEditStatus(e.target.value)}
+                                    onChange={(e) => {
+                                        const val = e.target.value;
+                                        setEditStatus(val);
+                                        if (val === "Cancelled" && !editCancelReason) {
+                                            setEditCancelReason(ADMIN_CANCEL_REASONS[0]);
+                                        }
+                                    }}
                                 >
-                                    {STATUS_OPTIONS.map((st) => (
+                                    {availableModalStatuses.map((st) => (
                                         <option key={st} value={st}>
                                             {st}
                                         </option>
                                     ))}
                                 </select>
                             </div>
+
+                            {editStatus === "Cancelled" && (
+                                <div className="ao-cancel-reason-box">
+                                    <div className="ao-cancel-reason-head">
+                                        <AlertTriangle size={14} />
+                                        <span>Admin Cancellation Reason (Sent to Customer)</span>
+                                    </div>
+                                    <div className="ao-reason-chips">
+                                        {ADMIN_CANCEL_REASONS.map((r) => (
+                                            <button
+                                                key={r}
+                                                type="button"
+                                                className={`ao-reason-chip ${
+                                                    editCancelReason === r ? "active" : ""
+                                                }`}
+                                                onClick={() => setEditCancelReason(r)}
+                                            >
+                                                {r}
+                                            </button>
+                                        ))}
+                                    </div>
+                                    <input
+                                        type="text"
+                                        placeholder="Enter cancellation reason..."
+                                        value={editCancelReason}
+                                        onChange={(e) => setEditCancelReason(e.target.value)}
+                                        required
+                                    />
+                                </div>
+                            )}
 
                             <div className="ao-field">
                                 <label>Return / Exchange Window (Days)</label>
@@ -305,10 +396,20 @@ export default function AdminOrdersPage({ onUnauthorized, onDataMutated }) {
                                     className="ao-cancel-btn"
                                     onClick={() => setEditingOrder(null)}
                                 >
-                                    Cancel
+                                    Close
                                 </button>
-                                <button type="submit" className="ao-save-btn" disabled={isSaving}>
-                                    {isSaving ? "Saving..." : "Save Changes"}
+                                <button
+                                    type="submit"
+                                    className={`ao-save-btn ${
+                                        editStatus === "Cancelled" ? "danger" : ""
+                                    }`}
+                                    disabled={isSaving}
+                                >
+                                    {isSaving
+                                        ? "Saving..."
+                                        : editStatus === "Cancelled"
+                                        ? "Confirm Admin Cancellation"
+                                        : "Save Changes"}
                                 </button>
                             </div>
                         </form>
