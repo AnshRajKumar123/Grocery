@@ -14,8 +14,10 @@ import {
     Check,
     Truck,
     Sparkles,
+    Wallet,
     CheckCheck,
-    Trash2
+    Trash2,
+    XCircle
 } from "lucide-react";
 
 const COUPON_NOTIFICATION_TYPES = new Set([
@@ -145,6 +147,10 @@ export default function NotificationCenter({
                 return <XCircle size={18} />;
             case "udhar_settled":
                 return <CheckCircle2 size={18} />;
+            case "account_banned":
+                return <Ban size={18} />;
+            case "udhar_updated":
+                return <Wallet size={18} />;
             default:
                 return <Bell size={18} />;
         }
@@ -327,8 +333,8 @@ export default function NotificationCenter({
                                                         <button
                                                             type="button"
                                                             className={`notif-copy-coupon-btn ${copiedCode === item.coupon.code
-                                                                    ? "copied"
-                                                                    : ""
+                                                                ? "copied"
+                                                                : ""
                                                                 }`}
                                                             onClick={() =>
                                                                 handleCopyCoupon(item.coupon.code)

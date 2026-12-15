@@ -6,7 +6,14 @@ import {
     X,
     RotateCcw,
     XCircle,
-    AlertTriangle
+    AlertTriangle,
+    ShoppingBag,
+    Truck,
+    CheckCircle2,
+    PackageCheck,
+    CreditCard,
+    Calendar,
+    Hash
 } from "lucide-react";
 import { adminApiService } from "../services/adminApi";
 import "../adminStyles/AdminOrdersPage.css";
@@ -68,6 +75,21 @@ export default function AdminOrdersPage({ onUnauthorized, onDataMutated }) {
     useEffect(() => {
         fetchOrders();
     }, []);
+
+    const summaryCounts = useMemo(() => {
+        let active = 0;
+        let delivered = 0;
+        let returns = 0;
+        let cancelled = 0;
+
+        for (const o of orders) {
+            if (o.status === "Cancelled") cancelled += 1;
+            else if (CANCELLABLE_ORDER_STATUSES.includes(o.status)) active += 1;
+            else if (o.status === "Delivered" || o.status === "Completed") delivered += 1;
+            else returns += 1;
+        }
+        return { total: orders.length, active, delivered, returns, cancelled };
+    }, [orders]);
 
     const filteredOrders = useMemo(() => {
         return orders.filter((o) => {
@@ -163,14 +185,58 @@ export default function AdminOrdersPage({ onUnauthorized, onDataMutated }) {
 
     return (
         <div className="ao-page-stack">
+            {/* Top 4-Card Order Overview Strip */}
+            <div className="ao-kpi-strip">
+                <div className="ao-kpi-tile" onClick={() => setStatusFilter("all")}>
+                    <div className="ao-kpi-icon slate">
+                        <ShoppingBag size={17} />
+                    </div>
+                    <div>
+                        <span>Total Orders</span>
+                        <strong>{summaryCounts.total}</strong>
+                    </div>
+                </div>
+
+                <div className="ao-kpi-tile" onClick={() => setStatusFilter("active")}>
+                    <div className="ao-kpi-icon blue">
+                        <Truck size={17} />
+                    </div>
+                    <div>
+                        <span>In Progress</span>
+                        <strong>{summaryCounts.active}</strong>
+                    </div>
+                </div>
+
+                <div className="ao-kpi-tile" onClick={() => setStatusFilter("delivered")}>
+                    <div className="ao-kpi-icon emerald">
+                        <PackageCheck size={17} />
+                    </div>
+                    <div>
+                        <span>Delivered</span>
+                        <strong>{summaryCounts.delivered}</strong>
+                    </div>
+                </div>
+
+                <div className="ao-kpi-tile" onClick={() => setStatusFilter("returns")}>
+                    <div className="ao-kpi-icon amber">
+                        <RotateCcw size={17} />
+                    </div>
+                    <div>
+                        <span>Returns & Cancelled</span>
+                        <strong>{summaryCounts.returns + summaryCounts.cancelled}</strong>
+                    </div>
+                </div>
+            </div>
+
+            {/* Filter & Search Bar */}
             <div className="ao-toolbar-card">
                 <div className="ao-filter-pills">
                     {[
-                        { id: "all", label: `All (${orders.length})` },
-                        { id: "active", label: "Active" },
-                        { id: "delivered", label: "Delivered" },
-                        { id: "returns", label: "Returns & Exchange" },
-                        { id: "cancelled", label: "Cancelled" }
+                        { id: "all", label: `All (${summaryCounts.total})` },
+                        { id: "active", label: `Active (${summaryCounts.active})` },
+                        { id: "delivered", label: `Delivered (${summaryCounts.delivered})` },
+                        { id: "returns", label: `Returns (${summaryCounts.returns})` },
+                        { id: "cancelled", label: `Cancelled (${summaryCounts.cancelled})` }
                     ].map((tab) => (
                         <button
                             key={tab.id}
@@ -194,22 +260,30 @@ export default function AdminOrdersPage({ onUnauthorized, onDataMutated }) {
                 </div>
             </div>
 
-            <div className="ao-table-card">
+            {/* Full-Height Order Ledger Card */}
+            <div className="ao-ledger-card">
                 {isLoading ? (
-                    <div className="skeleton-box" style={{ height: "220px", borderRadius: "14px" }} />
+                    <div
+                        className="skeleton-box"
+                        style={{ height: "280px", borderRadius: "14px" }}
+                    />
                 ) : filteredOrders.length === 0 ? (
-                    <p className="ao-empty">No orders found for this filter.</p>
+                    <div className="ao-empty-state">
+                        <CheckCircle2 size={36} color="#94a3b8" />
+                        <h4>No Orders Found</h4>
+                        <p>No orders match your selected status filter or search query.</p>
+                    </div>
                 ) : (
                     <div className="ao-table-wrap">
                         <table className="ao-table">
                             <thead>
                                 <tr>
-                                    <th>Order ID</th>
+                                    <th>Order Reference</th>
                                     <th>Customer</th>
-                                    <th>Items & Amount</th>
+                                    <th>Order Summary</th>
                                     <th>Return Window</th>
                                     <th>Status</th>
-                                    <th>Manage</th>
+                                    <th style={{ textAlign: "right" }}>Actions</th>
                                 </tr>
                             </thead>
                             <tbody>
@@ -219,37 +293,64 @@ export default function AdminOrdersPage({ onUnauthorized, onDataMutated }) {
                                             ? ord.returnWindowDays
                                             : 7;
                                     const isCancelled = ord.status === "Cancelled";
-                                    const canCancel = CANCELLABLE_ORDER_STATUSES.includes(ord.status);
+                                    const canCancel = CANCELLABLE_ORDER_STATUSES.includes(
+                                        ord.status
+                                    );
 
                                     return (
                                         <tr key={ord._id}>
                                             <td>
-                                                <strong>#{ord.orderId}</strong>
-                                                <small>
-                                                    {new Date(ord.createdAt).toLocaleDateString(
-                                                        "en-IN",
-                                                        { day: "2-digit", month: "short" }
-                                                    )}
-                                                </small>
+                                                <div className="ao-id-cell">
+                                                    <span className="ao-id-badge">
+                                                        <Hash size={12} /> {ord.orderId}
+                                                    </span>
+                                                    <small>
+                                                        <Calendar size={11} />{" "}
+                                                        {new Date(ord.createdAt).toLocaleDateString(
+                                                            "en-IN",
+                                                            {
+                                                                day: "2-digit",
+                                                                month: "short",
+                                                                year: "numeric"
+                                                            }
+                                                        )}
+                                                    </small>
+                                                </div>
                                             </td>
-                                            <td>{ord.userEmail}</td>
                                             <td>
-                                                <strong>₹{ord.total}</strong>
-                                                <small>
-                                                    {ord.items?.length || 0} items ·{" "}
-                                                    {ord.paymentMethod}
-                                                </small>
-                                                {ord.returnRequest?.reason && (
-                                                    <small className="ao-rx-note">
-                                                        <RotateCcw size={11} />{" "}
-                                                        {ord.returnRequest.reason}
-                                                    </small>
-                                                )}
-                                                {isCancelled && ord.cancelReason && (
-                                                    <small className="ao-cancel-note">
-                                                        Reason: {ord.cancelReason}
-                                                    </small>
-                                                )}
+                                                <div className="ao-cust-cell">
+                                                    <strong>
+                                                        {ord.deliveryAddress?.fullName ||
+                                                            ord.userEmail?.split("@")[0]}
+                                                    </strong>
+                                                    <span>{ord.userEmail}</span>
+                                                </div>
+                                            </td>
+                                            <td>
+                                                <div className="ao-amount-cell">
+                                                    <strong>
+                                                        ₹
+                                                        {Number(ord.total || 0).toLocaleString(
+                                                            "en-IN"
+                                                        )}
+                                                    </strong>
+                                                    <span>
+                                                        <CreditCard size={11} />{" "}
+                                                        {ord.items?.length || 0} items ·{" "}
+                                                        {ord.paymentMethod}
+                                                    </span>
+                                                    {ord.returnRequest?.reason && (
+                                                        <small className="ao-rx-note">
+                                                            <RotateCcw size={11} />{" "}
+                                                            {ord.returnRequest.reason}
+                                                        </small>
+                                                    )}
+                                                    {isCancelled && ord.cancelReason && (
+                                                        <small className="ao-cancel-note">
+                                                            Reason: {ord.cancelReason}
+                                                        </small>
+                                                    )}
+                                                </div>
                                             </td>
                                             <td>
                                                 <span className="ao-days-badge">
@@ -272,7 +373,7 @@ export default function AdminOrdersPage({ onUnauthorized, onDataMutated }) {
                                                         className="ao-manage-btn"
                                                         onClick={() => openEditModal(ord, false)}
                                                     >
-                                                        <SlidersHorizontal size={13} /> Edit
+                                                        <SlidersHorizontal size={13} /> Manage
                                                     </button>
                                                     {canCancel && (
                                                         <button
@@ -302,7 +403,7 @@ export default function AdminOrdersPage({ onUnauthorized, onDataMutated }) {
                 >
                     <div className="ao-modal-card" onClick={(e) => e.stopPropagation()}>
                         <div className="ao-modal-head">
-                            <h3>Update Order #{editingOrder.orderId}</h3>
+                            <h3>Manage Order #{editingOrder.orderId}</h3>
                             <button type="button" onClick={() => setEditingOrder(null)}>
                                 <X size={18} />
                             </button>

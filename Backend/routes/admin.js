@@ -536,6 +536,9 @@ router.delete('/products/:productId', verifyAdmin, async (req, res) => {
 // ==========================================
 // CUSTOMERS ROUTE: GET /customers
 // ==========================================
+// ==========================================
+// CUSTOMERS ROUTES: GET / PUT Udhar / PUT Ban
+// ==========================================
 router.get('/customers', verifyAdmin, async (req, res) => {
     try {
         const [users, orders] = await Promise.all([
@@ -548,22 +551,37 @@ router.get('/customers', verifyAdmin, async (req, res) => {
             if (ord.status === 'Cancelled' || !ord.userEmail) continue;
             const key = ord.userEmail.toLowerCase();
             if (!orderAgg[key]) {
-                orderAgg[key] = { validOrders: 0, totalSpent: 0 };
+                orderAgg[key] = { validOrders: 0, totalSpent: 0, lastOrderAt: null };
             }
             orderAgg[key].validOrders += 1;
             orderAgg[key].totalSpent += Number(ord.total) || 0;
+            if (
+                !orderAgg[key].lastOrderAt ||
+                new Date(ord.createdAt) > new Date(orderAgg[key].lastOrderAt)
+            ) {
+                orderAgg[key].lastOrderAt = ord.createdAt;
+            }
         }
 
         const customers = users.map((u) => {
             const stats = orderAgg[(u.email || '').toLowerCase()] || {
                 validOrders: 0,
-                totalSpent: 0
+                totalSpent: 0,
+                lastOrderAt: null
             };
+            const autoUnlocked = stats.validOrders > 10;
+            const isUdharUnlocked = Boolean(u.udharEnabled) || autoUnlocked;
+
             return {
                 ...u,
+                createdAt: u.createdAt || u._id.getTimestamp(),
+                lastActiveAt: u.lastActiveAt || stats.lastOrderAt || u.createdAt || u._id.getTimestamp(),
                 validOrders: stats.validOrders,
                 totalSpent: stats.totalSpent,
-                isUdharUnlocked: stats.validOrders > 10
+                isUdharUnlocked,
+                udharManualEnabled: Boolean(u.udharEnabled),
+                isBanned: Boolean(u.isBanned),
+                banReason: u.banReason || ''
             };
         });
 
@@ -571,6 +589,73 @@ router.get('/customers', verifyAdmin, async (req, res) => {
     } catch (err) {
         console.error('Admin Customers Fetch Error:', err);
         res.status(500).json({ message: 'Failed to load customers.' });
+    }
+});
+
+router.put('/customers/:userId/udhar', verifyAdmin, async (req, res) => {
+    try {
+        const { enabled } = req.body;
+        const user = await User.findById(req.params.userId);
+        if (!user) return res.status(404).json({ message: 'Customer not found.' });
+
+        user.udharEnabled = Boolean(enabled);
+        await user.save();
+
+        await Notification.create({
+            userEmail: user.email,
+            type: 'udhar_updated',
+            title: user.udharEnabled ? 'Udhar (Pay Later) Enabled!' : 'Udhar Credit Disabled',
+            message: user.udharEnabled
+                ? 'Store Admin has enabled 15-day Udhar (Pay Later) credit on your account.'
+                : 'Store Admin has disabled the Udhar (Pay Later) facility on your account.'
+        });
+
+        res.status(200).json({
+            message: `Udhar ${user.udharEnabled ? 'enabled' : 'disabled'} for ${user.name}.`,
+            udharEnabled: user.udharEnabled
+        });
+    } catch (err) {
+        console.error('Toggle Customer Udhar Error:', err);
+        res.status(500).json({ message: 'Failed to update Udhar status.' });
+    }
+});
+
+router.put('/customers/:userId/ban', verifyAdmin, async (req, res) => {
+    try {
+        const { isBanned, reason = '' } = req.body;
+        const user = await User.findById(req.params.userId);
+        if (!user) return res.status(404).json({ message: 'Customer not found.' });
+
+        const nextBanned = Boolean(isBanned);
+        if (nextBanned && !String(reason).trim()) {
+            return res.status(400).json({ message: 'Please provide a reason for banning this user.' });
+        }
+
+        const cleanReason = nextBanned ? String(reason).trim() : '';
+        user.isBanned = nextBanned;
+        user.banReason = cleanReason;
+        user.bannedAt = nextBanned ? new Date() : null;
+        await user.save();
+
+        await Notification.create({
+            userEmail: user.email,
+            type: 'account_banned',
+            title: nextBanned ? 'Your ID got banned by Admin' : 'Account Access Restored',
+            message: nextBanned
+                ? `Your ID got banned by Admin. Reason: ${cleanReason}. Ordering and cart actions are disabled.`
+                : 'Your Kisan SuperMall account ban has been lifted by Admin. You can place orders again.'
+        });
+
+        res.status(200).json({
+            message: nextBanned
+                ? `${user.name} has been banned and notified.`
+                : `${user.name}'s account has been unbanned.`,
+            isBanned: user.isBanned,
+            banReason: user.banReason
+        });
+    } catch (err) {
+        console.error('Ban Customer Error:', err);
+        res.status(500).json({ message: 'Failed to update user ban status.' });
     }
 });
 

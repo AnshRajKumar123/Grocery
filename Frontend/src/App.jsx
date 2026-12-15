@@ -100,7 +100,7 @@ export default function App() {
 
             const customerPromise = token
                 ? apiService
-                      .getMe()
+                      .getMe({ forceRefresh: true })
                       .then((res) => {
                           if (res.ok) setCurrentUser(res.data.user);
                           else {
@@ -162,6 +162,15 @@ export default function App() {
         if (!currentUser) {
             alert("Please log in or register to add items to your cart.");
             navigate('/auth');
+            return;
+        }
+
+        if (currentUser.isBanned) {
+            alert(
+                `Your ID got banned by Admin.\nReason: ${
+                    currentUser.banReason || "Account suspended by administrator."
+                }`
+            );
             return;
         }
 

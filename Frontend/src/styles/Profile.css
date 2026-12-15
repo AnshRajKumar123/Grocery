@@ -790,7 +790,7 @@
     }
 
     .profile-page-canvas {
-        padding: 12px 14px 150px; /* clears bottom nav + floating cart bar */
+        padding: 12px 14px 150px;
         background: #f4f5f2;
         min-height: calc(100vh - 110px);
         width: 100%;
@@ -892,13 +892,13 @@
         border-radius: 999px;
     }
 
-    /* 3. Segmented Tab Switcher */
+    /* 3. Segmented Tab Switcher (Single-Row 4 Equal Columns) */
     .mp-segmented-tabs {
         display: grid;
-        grid-template-columns: repeat(3, 1fr);
-        gap: 6px;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 4px;
         background: #e7e9e4;
-        padding: 5px;
+        padding: 4px;
         border-radius: 14px;
     }
 
@@ -906,16 +906,23 @@
         display: flex;
         align-items: center;
         justify-content: center;
-        gap: 6px;
-        padding: 9px 6px;
+        gap: 4px;
+        padding: 9px 4px;
         border-radius: 10px;
         background: transparent;
         border: none;
         color: #4b5563;
-        font-size: 13px;
+        font-size: 11.5px;
         font-weight: 700;
+        white-space: nowrap;
         cursor: pointer;
         transition: all 0.15s ease;
+    }
+
+    .mp-seg-tab svg {
+        flex-shrink: 0;
+        width: 14px;
+        height: 14px;
     }
 
     .mp-seg-tab.active {

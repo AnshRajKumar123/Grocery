@@ -3,6 +3,7 @@ const express = require('express');
 const router = express.Router();
 const User = require('../models/User');
 const Order = require('../models/Order');
+const Product = require('../models/Product');
 const Wishlist = require('../models/Wishlist');
 const Notification = require('../models/Notification');
 const bcrypt = require('bcryptjs');
@@ -19,7 +20,7 @@ const DEFAULT_RETURN_WINDOW_DAYS = 7;
 
 const WEBSITE_LOGO_URL =
     process.env.CLOUDINARY_LOGO_URL ||
-    "[https://res.cloudinary.com/demo/image/upload/v1/WebsiteLogo.png](https://res.cloudinary.com/demo/image/upload/v1/WebsiteLogo.png)";
+    "https://res.cloudinary.com/demo/image/upload/v1/WebsiteLogo.png";
 
 const MILESTONE_REWARDS = [
     {
@@ -454,7 +455,7 @@ router.post('/upload-image', async (req, res) => {
         const signaturePayload = `folder=${folder}&timestamp=${timestamp}${apiSecret}`;
         const signature = crypto.createHash('sha1').update(signaturePayload).digest('hex');
 
-        const cloudRes = await fetch(`[https://api.cloudinary.com/v1_1/$](https://api.cloudinary.com/v1_1/$){cloudName}/image/upload`, {
+        const cloudRes = await fetch(`https://api.cloudinary.com/v1_1/${cloudName}/image/upload`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
@@ -528,7 +529,13 @@ router.post('/register', async (req, res) => {
         }
         const salt = await bcrypt.genSalt(10);
         const hashedPassword = await bcrypt.hash(password, salt);
-        const user = new User({ name, email, phone, password: hashedPassword });
+        const user = new User({
+            name,
+            email,
+            phone,
+            password: hashedPassword,
+            lastActiveAt: new Date()
+        });
         await user.save();
 
         await Notification.create({
@@ -596,6 +603,7 @@ router.post('/login', loginLimiter, async (req, res) => {
 
         user.loginAttempts = 0;
         user.lockUntil = undefined;
+        user.lastActiveAt = new Date();
         await user.save();
 
         await Notification.create({
@@ -656,6 +664,7 @@ router.put('/profile', async (req, res) => {
         user.gender = gender || user.gender;
         user.landmark = landmark || user.landmark;
         user.addresses = addresses || user.addresses;
+        user.lastActiveAt = new Date();
         await user.save();
         res.status(200).json({ message: 'Profile updated', user });
     } catch (err) {
@@ -712,7 +721,7 @@ router.delete('/notifications/:email', async (req, res) => {
     try {
         await Notification.deleteMany({
             userEmail: req.params.email,
-            type: { $nin: ['welcome_coupon', 'milestone_coupon'] }
+            type: { $nin: ['welcome_coupon', 'milestone_coupon', 'admin_coupon'] }
         });
         res.status(200).json({ message: 'Activity notifications cleared' });
     } catch (err) {
@@ -725,9 +734,14 @@ router.delete('/notifications/:email', async (req, res) => {
 // ==========================================
 router.post('/razorpay/create-order', async (req, res) => {
     try {
-        const { amount } = req.body;
+        const amount = Number(req.body.amount);
         if (!amount || amount <= 0) {
-            return res.status(400).json({ message: 'Invalid order amount' });
+            return res.status(400).json({ message: 'Invalid order amount.' });
+        }
+        if (amount > 500000) {
+            return res.status(400).json({
+                message: 'Order total exceeds Razorpay single-payment limit (₹5,00,000). Please reduce cart amount or use Cash on Delivery.'
+            });
         }
 
         const options = {
@@ -745,7 +759,8 @@ router.post('/razorpay/create-order', async (req, res) => {
         });
     } catch (err) {
         console.error('Razorpay Create Order Error:', err);
-        res.status(500).json({ message: 'Failed to initiate Razorpay payment' });
+        const razorpayDesc = err?.error?.description || 'Failed to initiate Razorpay payment.';
+        res.status(err?.statusCode || 500).json({ message: razorpayDesc });
     }
 });
 
@@ -803,6 +818,15 @@ router.post('/orders', async (req, res) => {
             return res.status(200).json({ message: 'Order already recorded', order: existingOrder });
         }
 
+        const orderingUser = await User.findOne({ email: userEmail });
+        if (orderingUser?.isBanned) {
+            return res.status(403).json({
+                message: `Your ID got banned by Admin. Reason: ${
+                    orderingUser.banReason || 'Policy violation'
+                }`
+            });
+        }
+
         const normalizedItems = (items || []).map((item) => ({
             ...item,
             returnPolicy: item.returnPolicy || 'both',
@@ -831,6 +855,11 @@ router.post('/orders', async (req, res) => {
             codConfirmed
         });
         await newOrder.save();
+
+        if (orderingUser) {
+            orderingUser.lastActiveAt = new Date();
+            await orderingUser.save();
+        }
 
         await Notification.create({
             userEmail,
@@ -960,7 +989,6 @@ router.post('/orders/:orderId/return-exchange', async (req, res) => {
             });
         }
 
-        // Enforce 7-day (or Admin-overridden) return/exchange window
         const { windowDays, deadline } = getOrderReturnDeadline(order);
         if (windowDays <= 0 || new Date() > deadline) {
             return res.status(400).json({
@@ -1118,6 +1146,46 @@ router.put('/orders/:orderId/confirm-cod', async (req, res) => {
     }
 });
 
+// Settle Udhar (Pay Later) Order + Any Overdue Fine
+router.put('/orders/:orderId/pay-udhar', async (req, res) => {
+    try {
+        const { orderId } = req.params;
+        const { paymentId = '', finePaid = 0 } = req.body;
+
+        const order = await Order.findOne({ orderId: String(orderId) });
+        if (!order) {
+            return res.status(404).json({ message: 'Order not found' });
+        }
+
+        if (order.udharSettled) {
+            return res.status(200).json({ message: 'Udhar already paid for this order', order });
+        }
+
+        const cleanFine = Math.max(0, Number(finePaid) || 0);
+        order.udharSettled = true;
+        order.udharPaidAt = new Date();
+        order.udharPaymentId = String(paymentId || '');
+        order.udharFinePaid = cleanFine;
+
+        await order.save();
+
+        await Notification.create({
+            userEmail: order.userEmail,
+            type: 'udhar_settled',
+            title: 'Udhar Payment Received!',
+            message: `Thank you! Udhar dues of ₹${order.total + cleanFine}${
+                cleanFine > 0 ? ` (incl. ₹${cleanFine} late fine)` : ''
+            } for Order #${order.orderId} have been settled.`,
+            orderId: String(order.orderId)
+        });
+
+        res.status(200).json({ message: 'Udhar payment settled successfully', order });
+    } catch (err) {
+        console.error('Pay Udhar Error:', err);
+        res.status(500).json({ message: 'Server error settling Udhar payment' });
+    }
+});
+
 // ==========================================
 // Wishlist Routes
 // ==========================================
@@ -1159,46 +1227,6 @@ router.get('/products', async (req, res) => {
     } catch (err) {
         console.error('Public Products Fetch Error:', err);
         res.status(500).json({ message: 'Server error fetching store products' });
-    }
-});
-
-// Settle Udhar (Pay Later) Order + Any Overdue Fine
-router.put('/orders/:orderId/pay-udhar', async (req, res) => {
-    try {
-        const { orderId } = req.params;
-        const { paymentId = '', finePaid = 0 } = req.body;
-
-        const order = await Order.findOne({ orderId: String(orderId) });
-        if (!order) {
-            return res.status(404).json({ message: 'Order not found' });
-        }
-
-        if (order.udharSettled) {
-            return res.status(200).json({ message: 'Udhar already paid for this order', order });
-        }
-
-        const cleanFine = Math.max(0, Number(finePaid) || 0);
-        order.udharSettled = true;
-        order.udharPaidAt = new Date();
-        order.udharPaymentId = String(paymentId || '');
-        order.udharFinePaid = cleanFine;
-
-        await order.save();
-
-        await Notification.create({
-            userEmail: order.userEmail,
-            type: 'udhar_settled',
-            title: 'Udhar Payment Received!',
-            message: `Thank you! Udhar dues of ₹${order.total + cleanFine}${
-                cleanFine > 0 ? ` (incl. ₹${cleanFine} late fine)` : ''
-            } for Order #${order.orderId} have been settled.`,
-            orderId: String(order.orderId)
-        });
-
-        res.status(200).json({ message: 'Udhar payment settled successfully', order });
-    } catch (err) {
-        console.error('Pay Udhar Error:', err);
-        res.status(500).json({ message: 'Server error settling Udhar payment' });
     }
 });
 

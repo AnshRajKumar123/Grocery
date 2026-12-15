@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from "react";
+import React, { useState, useEffect, useMemo, useCallback } from "react";
 import "../styles/StoreFront.css";
 import ProductCard from "./ProductCard";
 import { SECTIONS_DATA, PRODUCTS_CATALOG } from "../assets/asset";
@@ -16,30 +16,33 @@ export default function StoreFront({
     const [isLoading, setIsLoading] = useState(true);
     const [dbProducts, setDbProducts] = useState([]);
 
-    useEffect(() => {
-        let isMounted = true;
-        const loadStoreProducts = async () => {
-            try {
-                const res = await apiService.getStoreProducts({
-                    forceRefresh: true,
-                    onBackgroundUpdate: (fresh) => {
-                        if (isMounted && fresh?.ok) {
-                            setDbProducts(fresh.data.products || []);
-                        }
+    const syncStoreProducts = useCallback(async () => {
+        try {
+            const res = await apiService.getStoreProducts({
+                forceRefresh: true,
+                onBackgroundUpdate: (fresh) => {
+                    if (fresh?.ok && Array.isArray(fresh.data?.products)) {
+                        setDbProducts(fresh.data.products);
                     }
-                });
-                if (isMounted && res.ok) {
-                    setDbProducts(res.data.products || []);
                 }
-            } catch (err) {
-                console.error("Failed to sync store products:", err);
+            });
+            if (res.ok && Array.isArray(res.data?.products)) {
+                setDbProducts(res.data.products);
             }
+        } catch (err) {
+            console.error("Failed to sync store products:", err);
+        }
+    }, []);
+
+    useEffect(() => {
+        syncStoreProducts();
+
+        const handleWindowFocus = () => {
+            syncStoreProducts();
         };
-        loadStoreProducts();
-        return () => {
-            isMounted = false;
-        };
-    }, [activeSection]);
+        window.addEventListener("focus", handleWindowFocus);
+        return () => window.removeEventListener("focus", handleWindowFocus);
+    }, [activeSection, syncStoreProducts]);
 
     useEffect(() => {
         setIsLoading(true);
@@ -53,13 +56,14 @@ export default function StoreFront({
 
     const currentProducts = useMemo(() => {
         const baseList = PRODUCTS_CATALOG[activeSection] || [];
-        const dbMap = new Map(dbProducts.map((p) => [p.id, p]));
+        const dbMap = new Map(dbProducts.map((p) => [String(p.id), p]));
         const merged = [];
 
         for (const item of baseList) {
-            if (dbMap.has(item.id)) {
-                const override = dbMap.get(item.id);
-                dbMap.delete(item.id);
+            const itemKey = String(item.id);
+            if (dbMap.has(itemKey)) {
+                const override = dbMap.get(itemKey);
+                dbMap.delete(itemKey);
                 if (!override.isDeleted) {
                     merged.push(override);
                 }

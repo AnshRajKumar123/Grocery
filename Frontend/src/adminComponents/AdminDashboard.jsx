@@ -42,6 +42,56 @@ const ORDER_STATUS_OPTIONS = [
     "Exchange Completed"
 ];
 
+const LARGE_NUMBER_SCALES = [
+    { threshold: 1e21, suffix: "Sx" }, // Sextillion
+    { threshold: 1e18, suffix: "Qi" }, // Quintillion
+    { threshold: 1e15, suffix: "Qa" }, // Quadrillion
+    { threshold: 1e12, suffix: "T" },  // Trillion
+    { threshold: 1e9, suffix: "B" },   // Billion
+    { threshold: 1e6, suffix: "M" }    // Million
+];
+
+function getCompactCurrencyParts(amount) {
+    const num = Math.max(0, Number(amount) || 0);
+    for (const scale of LARGE_NUMBER_SCALES) {
+        if (num >= scale.threshold) {
+            const scaled = num / scale.threshold;
+            const formatted =
+                scaled >= 100
+                    ? scaled.toFixed(1)
+                    : scaled >= 10
+                    ? scaled.toFixed(2)
+                    : scaled.toFixed(2);
+            return {
+                isScaled: true,
+                displayText: formatted.replace(/\.00$/, ""),
+                suffix: scale.suffix
+            };
+        }
+    }
+    return {
+        isScaled: false,
+        numericValue: Math.round(num),
+        suffix: ""
+    };
+}
+
+function formatCompactMoney(amount, includeThousandK = false) {
+    const num = Math.max(0, Number(amount) || 0);
+    for (const scale of LARGE_NUMBER_SCALES) {
+        if (num >= scale.threshold) {
+            const scaled = num / scale.threshold;
+            const clean = scaled.toFixed(2).replace(/\.00$/, "").replace(/(\.\d)0$/, "$1");
+            return `₹${clean}${scale.suffix}`;
+        }
+    }
+    if (includeThousandK && num >= 1000) {
+        const kVal = (num / 1000).toFixed(1).replace(/\.0$/, "");
+        return `₹${kVal}k`;
+    }
+    return `₹${Math.round(num).toLocaleString("en-IN")}`;
+}
+
 const DIGITS_REEL = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9];
 const CELL_HEIGHT_EM = 1.2;
 
@@ -130,8 +180,14 @@ function RollingDigit({ digit, direction }) {
     );
 }
 
-function RollingNumber({ value, prefix = "", suffix = "", formatCommas = false }) {
-    const safeValue = Math.max(0, Math.round(Number(value) || 0));
+function RollingNumber({
+    value,
+    prefix = "",
+    suffix = "",
+    formatCommas = false,
+    compactCurrency = false
+}) {
+    const safeValue = Math.max(0, Number(value) || 0);
     const prevValueRef = useRef(safeValue);
     const directionRef = useRef("up");
 
@@ -145,16 +201,28 @@ function RollingNumber({ value, prefix = "", suffix = "", formatCommas = false }
         prevValueRef.current = safeValue;
     }, [safeValue]);
 
-    const formatted = formatCommas
-        ? safeValue.toLocaleString("en-IN")
-        : String(safeValue);
+    let formatted = "";
+    let resolvedSuffix = suffix;
+
+    if (compactCurrency) {
+        const parts = getCompactCurrencyParts(safeValue);
+        if (parts.isScaled) {
+            formatted = parts.displayText;
+            resolvedSuffix = `${parts.suffix}${suffix}`;
+        } else {
+            formatted = parts.numericValue.toLocaleString("en-IN");
+        }
+    } else {
+        const rounded = Math.round(safeValue);
+        formatted = formatCommas ? rounded.toLocaleString("en-IN") : String(rounded);
+    }
 
     const chars = formatted.split("");
 
     return (
         <span
             className="rolling-number-group"
-            aria-label={`${prefix}${formatted}${suffix}`}
+            aria-label={`${prefix}${formatted}${resolvedSuffix}`}
         >
             {prefix && (
                 <span className="rolling-prefix" aria-hidden="true">
@@ -178,9 +246,9 @@ function RollingNumber({ value, prefix = "", suffix = "", formatCommas = false }
                     </span>
                 );
             })}
-            {suffix && (
+            {resolvedSuffix && (
                 <span className="rolling-suffix" aria-hidden="true">
-                    {suffix}
+                    {resolvedSuffix}
                 </span>
             )}
         </span>
@@ -529,7 +597,7 @@ export default function AdminDashboard({ admin, onAdminLogout, onOpenStorefront 
                                     <div
                                         key={n}
                                         className="skeleton-box"
-                                        style={{ height: "126px", borderRadius: "18px" }}
+                                        style={{ height: "136px", borderRadius: "18px" }}
                                     />
                                 ))}
                             </div>
@@ -547,12 +615,23 @@ export default function AdminDashboard({ admin, onAdminLogout, onOpenStorefront 
                                             <RollingNumber
                                                 value={animatedStats.totalRevenue}
                                                 prefix="₹"
-                                                formatCommas={true}
+                                                compactCurrency={true}
                                             />
                                         </strong>
+                                        <span
+                                            className="adm-exact-total-line"
+                                            title={`Exact Total: ₹${Number(
+                                                stats.totalRevenue || 0
+                                            ).toLocaleString("en-IN")}`}
+                                        >
+                                            Exact: ₹
+                                            {Number(stats.totalRevenue || 0).toLocaleString(
+                                                "en-IN"
+                                            )}
+                                        </span>
                                         <small className="positive">
-                                            +₹{stats.todayRevenue.toLocaleString("en-IN")} today · Avg ₹
-                                            {stats.avgOrderValue.toLocaleString("en-IN")}
+                                            +{formatCompactMoney(stats.todayRevenue, true)} today ·
+                                            Avg {formatCompactMoney(stats.avgOrderValue, true)}
                                         </small>
                                     </div>
 
@@ -634,16 +713,13 @@ export default function AdminDashboard({ admin, onAdminLogout, onOpenStorefront 
                                                 );
                                                 return (
                                                     <div key={idx} className="adm-bar-col">
-                                                        <span className="adm-bar-val">
-                                                            {day.revenue > 0
-                                                                ? `₹${
-                                                                      day.revenue >= 1000
-                                                                          ? `${(
-                                                                                day.revenue / 1000
-                                                                            ).toFixed(1)}k`
-                                                                          : day.revenue
-                                                                  }`
-                                                                : "₹0"}
+                                                        <span
+                                                            className="adm-bar-val"
+                                                            title={`₹${Number(
+                                                                day.revenue || 0
+                                                            ).toLocaleString("en-IN")}`}
+                                                        >
+                                                            {formatCompactMoney(day.revenue, true)}
                                                         </span>
                                                         <div className="adm-bar-track">
                                                             <div
@@ -750,15 +826,24 @@ export default function AdminDashboard({ admin, onAdminLogout, onOpenStorefront 
                                                                 {item.ordersCount === 1
                                                                     ? "order"
                                                                     : "orders"}{" "}
-                                                                · ₹{item.unitPrice}/unit
+                                                                ·{" "}
+                                                                {formatCompactMoney(
+                                                                    item.unitPrice,
+                                                                    true
+                                                                )}
+                                                                /unit
                                                             </small>
                                                         </div>
                                                         <div className="adm-rank-metric">
                                                             <strong>{item.unitsSold} sold</strong>
-                                                            <span>
-                                                                ₹
-                                                                {item.revenue.toLocaleString(
-                                                                    "en-IN"
+                                                            <span
+                                                                title={`₹${Number(
+                                                                    item.revenue || 0
+                                                                ).toLocaleString("en-IN")}`}
+                                                            >
+                                                                {formatCompactMoney(
+                                                                    item.revenue,
+                                                                    false
                                                                 )}
                                                             </span>
                                                         </div>
@@ -812,10 +897,14 @@ export default function AdminDashboard({ admin, onAdminLogout, onOpenStorefront 
                                                             <small>{cust.email}</small>
                                                         </div>
                                                         <div className="adm-rank-metric">
-                                                            <strong>
-                                                                ₹
-                                                                {cust.totalSpent.toLocaleString(
-                                                                    "en-IN"
+                                                            <strong
+                                                                title={`₹${Number(
+                                                                    cust.totalSpent || 0
+                                                                ).toLocaleString("en-IN")}`}
+                                                            >
+                                                                {formatCompactMoney(
+                                                                    cust.totalSpent,
+                                                                    false
                                                                 )}
                                                             </strong>
                                                             <span>

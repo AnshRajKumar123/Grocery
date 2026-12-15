@@ -563,3 +563,222 @@
         align-items: flex-start;
     }
 }
+
+.ac-spend-stack strong {
+    display: block;
+    font-size: 13.5px;
+    font-weight: 800;
+    color: #0f172a;
+}
+
+.ac-spend-stack span {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 11px;
+    color: #64748b;
+}
+
+.ac-udhar-toggle-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 6px 11px;
+    border-radius: 999px;
+    font-size: 11.5px;
+    font-weight: 800;
+    white-space: nowrap;
+    transition: all 0.15s ease;
+}
+
+.ac-udhar-toggle-btn.enabled {
+    background: #dcfce7;
+    border: 1px solid #86efac;
+    color: #15803d;
+}
+
+.ac-udhar-toggle-btn.disabled {
+    background: #f1f5f9;
+    border: 1px solid #cbd5e1;
+    color: #334155;
+}
+
+.ac-udhar-toggle-btn:hover:not(:disabled) {
+    transform: translateY(-1px);
+}
+
+.ac-account-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 4px 10px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 800;
+    white-space: nowrap;
+}
+
+.ac-account-pill.active {
+    background: #ecfdf5;
+    color: #065f46;
+}
+
+.ac-account-pill.banned {
+    background: #fee2e2;
+    color: #b91c1c;
+}
+
+.ac-row-actions {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 6px;
+}
+
+.ac-ban-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 7px 11px;
+    border-radius: 10px;
+    background: #fef2f2;
+    border: 1.5px solid #fecaca;
+    color: #dc2626;
+    font-size: 12px;
+    font-weight: 700;
+    white-space: nowrap;
+}
+
+.ac-ban-btn:hover {
+    background: #dc2626;
+    border-color: #dc2626;
+    color: #ffffff;
+}
+
+.ac-ban-btn.unban {
+    background: #ecfdf5;
+    border-color: #a7f3d0;
+    color: #065f46;
+}
+
+.ac-ban-btn.unban:hover {
+    background: #065f46;
+    color: #ffffff;
+}
+
+tr.is-banned-row {
+    background: #fff8f8;
+}
+
+.ac-modal-quick-controls {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+
+.ac-ban-modal-card {
+    width: 100%;
+    max-width: 460px;
+    background: #ffffff;
+    border-radius: 20px;
+    overflow: hidden;
+    box-shadow: 0 24px 60px rgba(15, 23, 42, 0.28);
+}
+
+.ac-ban-form {
+    padding: 18px 22px 22px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.ac-ban-warning {
+    margin: 0;
+    font-size: 13px;
+    line-height: 1.5;
+    color: #7f1d1d;
+    background: #fef2f2;
+    border: 1px solid #fecaca;
+    padding: 10px 12px;
+    border-radius: 12px;
+}
+
+.ac-ban-warning.restore {
+    color: #065f46;
+    background: #ecfdf5;
+    border-color: #a7f3d0;
+}
+
+.ac-reason-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.ac-reason-chip {
+    padding: 5px 9px;
+    border-radius: 8px;
+    background: #f8fafc;
+    border: 1px solid #cbd5e1;
+    color: #334155;
+    font-size: 11px;
+    font-weight: 700;
+}
+
+.ac-reason-chip.active {
+    background: #dc2626;
+    border-color: #dc2626;
+    color: #ffffff;
+}
+
+.ac-ban-field {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+}
+
+.ac-ban-field label {
+    font-size: 11px;
+    font-weight: 800;
+    text-transform: uppercase;
+    color: #475569;
+}
+
+.ac-ban-field input {
+    padding: 10px 12px;
+    border-radius: 11px;
+    border: 1.5px solid #e2e8f0;
+    background: #f8fafc;
+    font-size: 13.5px;
+    color: #0f172a;
+    user-select: text;
+    -webkit-user-select: text;
+}
+
+.ac-ban-actions {
+    display: flex;
+    gap: 10px;
+    margin-top: 4px;
+}
+
+.ac-btn-neutral {
+    flex: 1;
+    padding: 11px;
+    border-radius: 11px;
+    background: #f1f5f9;
+    color: #334155;
+    font-weight: 700;
+}
+
+.ac-btn-confirm-ban {
+    flex: 1.3;
+    padding: 11px;
+    border-radius: 11px;
+    background: #dc2626;
+    color: #ffffff;
+    font-weight: 800;
+}
+
+.ac-btn-confirm-ban.restore {
+    background: #065f46;
+}

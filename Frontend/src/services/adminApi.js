@@ -159,5 +159,25 @@ export const adminApiService = {
             headers: getAdminHeaders()
         });
         return { ok: res.ok, status: res.status, data: await res.json() };
-    }
+    },
+
+    setCustomerUdhar: async (userId, enabled) => {
+        const res = await fetch(`${BASE_URL}/admin/customers/${encodeURIComponent(userId)}/udhar`, {
+            method: 'PUT',
+            headers: getAdminHeaders(),
+            body: JSON.stringify({ enabled })
+        });
+        if (res.ok) invalidateCache('notifications:');
+        return { ok: res.ok, status: res.status, data: await res.json() };
+    },
+
+    setCustomerBan: async (userId, isBanned, reason = '') => {
+        const res = await fetch(`${BASE_URL}/admin/customers/${encodeURIComponent(userId)}/ban`, {
+            method: 'PUT',
+            headers: getAdminHeaders(),
+            body: JSON.stringify({ isBanned, reason })
+        });
+        if (res.ok) invalidateCache('notifications:');
+        return { ok: res.ok, status: res.status, data: await res.json() };
+    },
 };
