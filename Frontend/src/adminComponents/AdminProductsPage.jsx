@@ -37,6 +37,7 @@ export default function AdminProductsPage({ onUnauthorized, onDataMutated }) {
     const [isLoading, setIsLoading] = useState(true);
     const [sectionFilter, setSectionFilter] = useState("all");
     const [searchQuery, setSearchQuery] = useState("");
+    const [deletingId, setDeletingId] = useState("");
 
     const [isFormOpen, setIsFormOpen] = useState(false);
     const [editingProductId, setEditingProductId] = useState(null);
@@ -73,8 +74,10 @@ export default function AdminProductsPage({ onUnauthorized, onDataMutated }) {
         for (const [secKey, list] of Object.entries(PRODUCTS_CATALOG)) {
             for (const item of list) {
                 if (dbById.has(item.id)) {
-                    merged.push(dbById.get(item.id));
+                    const dbItem = dbById.get(item.id);
                     dbById.delete(item.id);
+                    if (dbItem.isDeleted) continue;
+                    merged.push(dbItem);
                 } else {
                     merged.push({
                         ...item,
@@ -87,7 +90,9 @@ export default function AdminProductsPage({ onUnauthorized, onDataMutated }) {
         }
 
         for (const extraProd of dbById.values()) {
-            merged.unshift(extraProd);
+            if (!extraProd.isDeleted) {
+                merged.unshift(extraProd);
+            }
         }
 
         return merged;
@@ -114,11 +119,12 @@ export default function AdminProductsPage({ onUnauthorized, onDataMutated }) {
     };
 
     const openEditModal = (prod) => {
-        const imgs = Array.isArray(prod.images) && prod.images.length > 0
-            ? prod.images
-            : prod.image
-            ? [prod.image, prod.image, prod.image]
-            : [];
+        const imgs =
+            Array.isArray(prod.images) && prod.images.length > 0
+                ? prod.images
+                : prod.image
+                ? [prod.image, prod.image, prod.image]
+                : [];
 
         setEditingProductId(prod.id);
         setForm({
@@ -216,7 +222,8 @@ export default function AdminProductsPage({ onUnauthorized, onDataMutated }) {
                 returnPolicy: form.returnPolicy,
                 returnWindowDays: Math.max(0, Number(form.returnWindowDays) || 0),
                 description: form.description.trim(),
-                images: form.images
+                images: form.images,
+                isDeleted: false
             };
 
             const res = editingProductId
@@ -238,21 +245,52 @@ export default function AdminProductsPage({ onUnauthorized, onDataMutated }) {
     };
 
     const handleDeleteProduct = async (prod) => {
-        if (prod.source !== "MongoDB") {
-            alert(
-                "Built-in catalog products cannot be deleted here. Click Edit Details to customize them in MongoDB."
-            );
-            return;
-        }
-        if (!window.confirm(`Delete "${prod.name}" permanently?`)) return;
+        if (deletingId) return;
+        if (!window.confirm(`Delete "${prod.name}"?`)) return;
+
+        setDeletingId(prod.id);
         try {
-            const res = await adminApiService.deleteProduct(prod.id);
-            if (res.ok) {
-                await fetchProducts();
-                if (onDataMutated) onDataMutated();
+            if (prod.source === "MongoDB") {
+                const res = await adminApiService.deleteProduct(prod.id);
+                if (res.ok) {
+                    setDbProducts((prev) => prev.filter((item) => item.id !== prod.id));
+                    if (onDataMutated) onDataMutated();
+                } else {
+                    alert(res.data?.message || "Failed to delete product.");
+                }
+            } else {
+                const imgs =
+                    Array.isArray(prod.images) && prod.images.length >= 3
+                        ? prod.images
+                        : [prod.image, prod.image, prod.image];
+
+                const res = await adminApiService.updateProduct(prod.id, {
+                    section: prod.section || "fertilizer",
+                    category: prod.category || "General",
+                    name: prod.name,
+                    price: Number(prod.price) || 1,
+                    mrp: Number(prod.mrp) || Number(prod.price) || 1,
+                    stock: 0,
+                    unit: prod.unit || "1 Unit",
+                    rating: Number(prod.rating) || 4.8,
+                    returnPolicy: prod.returnPolicy || "both",
+                    returnWindowDays: Number(prod.returnWindowDays ?? 7),
+                    description: prod.description || prod.name,
+                    images: imgs,
+                    isDeleted: true
+                });
+
+                if (res.ok) {
+                    await fetchProducts();
+                    if (onDataMutated) onDataMutated();
+                } else {
+                    alert(res.data?.message || "Failed to remove product.");
+                }
             }
         } catch {
-            alert("Failed to delete product.");
+            alert("Server error deleting product.");
+        } finally {
+            setDeletingId("");
         }
     };
 
@@ -260,12 +298,7 @@ export default function AdminProductsPage({ onUnauthorized, onDataMutated }) {
         <div className="ap-page-stack">
             <div className="ap-toolbar-card">
                 <div className="ap-filter-pills">
-                    {[
-                        { id: "all", label: `All (${combinedProducts.length})` },
-                        { id: "fertilizer", label: "Agri-Care" },
-                        { id: "kirana", label: "Kirana" },
-                        { id: "beauty", label: "Beauty" }
-                    ].map((tab) => (
+                    {[                        { id: "all", label: `All (${combinedProducts.length})` },                        { id: "fertilizer", label: "Agri-Care" },                        { id: "kirana", label: "Kirana" },                        { id: "beauty", label: "Beauty" }                    ].map((tab) => (
                         <button
                             key={tab.id}
                             type="button"
@@ -307,63 +340,72 @@ export default function AdminProductsPage({ onUnauthorized, onDataMutated }) {
                 </div>
             ) : (
                 <div className="ap-products-grid">
-                    {filteredProducts.map((prod) => (
-                        <article key={prod.id} className="ap-product-card">
-                            <div className="ap-card-top">
-                                <span className={`ap-source-tag ${prod.source.toLowerCase()}`}>
-                                    {prod.source}
-                                </span>
-                                <span className="ap-img-count">
-                                    <ImageIcon size={12} /> {prod.images?.length || 1} pics
-                                </span>
-                            </div>
+                    {filteredProducts.map((prod) => {
+                        const isDeletingThis = deletingId === prod.id;
+                        return (
+                            <article key={prod.id} className="ap-product-card">
+                                <div className="ap-card-top">
+                                    <span className={`ap-source-tag ${prod.source.toLowerCase()}`}>
+                                        {prod.source}
+                                    </span>
+                                    <span className="ap-img-count">
+                                        <ImageIcon size={12} /> {prod.images?.length || 1} pics
+                                    </span>
+                                </div>
 
-                            <div className="ap-card-main">
-                                <img src={prod.image} alt={prod.name} className="ap-thumb" />
-                                <div className="ap-info">
-                                    <small className="ap-cat">{prod.category}</small>
-                                    <h4>{prod.name}</h4>
-                                    <div className="ap-price-row">
-                                        <strong>₹{prod.price}</strong>
-                                        {prod.mrp > prod.price && <del>₹{prod.mrp}</del>}
-                                        <span>· {prod.unit}</span>
+                                <div className="ap-card-main">
+                                    <img src={prod.image} alt={prod.name} className="ap-thumb" />
+                                    <div className="ap-info">
+                                        <small className="ap-cat">{prod.category}</small>
+                                        <h4>{prod.name}</h4>
+                                        <div className="ap-price-row">
+                                            <strong>₹{prod.price}</strong>
+                                            {prod.mrp > prod.price && <del>₹{prod.mrp}</del>}
+                                            <span>· {prod.unit}</span>
+                                        </div>
                                     </div>
                                 </div>
-                            </div>
 
-                            <div className="ap-policy-strip">
-                                <span>
-                                    <RefreshCw size={12} />{" "}
-                                    {prod.returnPolicy === "exchange"
-                                        ? "Exchange Only"
-                                        : prod.returnPolicy === "return"
-                                        ? "Return Only"
-                                        : "Return & Exchange"}{" "}
-                                    ({prod.returnWindowDays ?? 7}d)
-                                </span>
-                                <strong>Stock: {prod.stock}</strong>
-                            </div>
+                                <div className="ap-policy-strip">
+                                    <span>
+                                        <RefreshCw size={12} />{" "}
+                                        {prod.returnPolicy === "exchange"
+                                            ? "Exchange Only"
+                                            : prod.returnPolicy === "return"
+                                            ? "Return Only"
+                                            : "Return & Exchange"}{" "}
+                                        ({prod.returnWindowDays ?? 7}d)
+                                    </span>
+                                    <strong>Stock: {prod.stock}</strong>
+                                </div>
 
-                            <div className="ap-card-actions">
-                                <button
-                                    type="button"
-                                    className="ap-btn-edit"
-                                    onClick={() => openEditModal(prod)}
-                                >
-                                    <Edit3 size={14} /> Edit Details
-                                </button>
-                                {prod.source === "MongoDB" && (
+                                <div className="ap-card-actions">
                                     <button
                                         type="button"
-                                        className="ap-btn-del"
-                                        onClick={() => handleDeleteProduct(prod)}
+                                        className="ap-btn-edit"
+                                        onClick={() => openEditModal(prod)}
+                                        disabled={isDeletingThis}
                                     >
-                                        <Trash2 size={14} />
+                                        <Edit3 size={14} /> Edit Details
                                     </button>
-                                )}
-                            </div>
-                        </article>
-                    ))}
+                                    <button
+                                        type="button"
+                                        className="ap-btn-delete-card"
+                                        onClick={() => handleDeleteProduct(prod)}
+                                        disabled={isDeletingThis}
+                                        title={`Delete ${prod.name}`}
+                                    >
+                                        {isDeletingThis ? (
+                                            <Loader2 size={14} className="adm-spin" />
+                                        ) : (
+                                            <Trash2 size={14} />
+                                        )}
+                                        <span>{isDeletingThis ? "Deleting..." : "Delete"}</span>
+                                    </button>
+                                </div>
+                            </article>
+                        );
+                    })}
                 </div>
             )}
 
@@ -468,7 +510,9 @@ export default function AdminProductsPage({ onUnauthorized, onDataMutated }) {
                                     <label>Department</label>
                                     <select
                                         value={form.section}
-                                        onChange={(e) => setForm({ ...form, section: e.target.value })}
+                                        onChange={(e) =>
+                                            setForm({ ...form, section: e.target.value })
+                                        }
                                     >
                                         <option value="fertilizer">Agri-Care & Fertilizers</option>
                                         <option value="kirana">Kirana & General Store</option>
@@ -481,7 +525,9 @@ export default function AdminProductsPage({ onUnauthorized, onDataMutated }) {
                                         type="text"
                                         placeholder="e.g. Macro Nutrients"
                                         value={form.category}
-                                        onChange={(e) => setForm({ ...form, category: e.target.value })}
+                                        onChange={(e) =>
+                                            setForm({ ...form, category: e.target.value })
+                                        }
                                         required
                                     />
                                 </div>
