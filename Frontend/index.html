@@ -3,26 +3,40 @@
 
 <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+
     <!-- Standard Meta Tags -->
     <title>Kisan SuperMall - Wholesale & Retail Hub</title>
-    <link rel="shortcut icon" href="public/WebsiteLogo.png" type="image/x-icon">
+    <link rel="shortcut icon" href="/WebsiteLogo.png" type="image/png" />
+    <link rel="apple-touch-icon" href="/WebsiteLogo.png" />
     <meta name="description" content="Shop farm fertilizers, daily kirana, and luxury beauty products at wholesale margins with direct doorstep delivery." />
 
-    <!-- Open Graph / Facebook / WhatsApp (Prevents 'Fake Spam Link' Look) -->
+    <!-- PWA Manifest & Full-Screen Mobile App Tags -->
+    <link rel="manifest" href="/manifest.json" />
+    <meta name="theme-color" content="#065f46" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="Kisan Mall" />
+
+    <!-- Open Graph / Facebook / WhatsApp -->
     <meta property="og:type" content="website" />
     <meta property="og:url" content="https://kisansupermall.com/" />
     <meta property="og:title" content="Kisan SuperMall - Direct Wholesale & Retail Hub" />
     <meta property="og:description" content="Shop farm fertilizers, daily kirana, and luxury beauty products at wholesale margins with direct doorstep delivery." />
-    <!-- Using your Unsplash image as the link preview image -->
-    <meta property="og:image" content="public/WebsiteLogo.png" />
-
+    <meta property="og:image" content="/WebsiteLogo.png" />
 </head>
 
 <body>
     <div id="root"></div>
     <script type="module" src="/src/main.jsx"></script>
+    <script>
+      if ("serviceWorker" in navigator) {
+        window.addEventListener("load", () => {
+          navigator.serviceWorker.register("/sw.js").catch(() => {});
+        });
+      }
+    </script>
 </body>
 
 </html>

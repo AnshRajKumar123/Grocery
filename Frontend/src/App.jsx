@@ -15,6 +15,7 @@ import TrackOrderPage from "./components/TrackOrderPage";
 import SplashScreen from "./components/SplashScreen";
 import ScrollToTop from "./components/ScrollToTop";
 import Footer from "./components/Footer";
+import InstallAppPrompt from "./components/InstallAppPrompt";
 import AdminLoginPage from "./adminComponents/AdminLoginPage";
 import AdminDashboard from "./adminComponents/AdminDashboard";
 import { apiService } from "./services/api";
@@ -410,6 +411,8 @@ export default function App() {
                 onTrackOrder={(orderId) => navigate(`/track/${orderId}`)}
                 onUnreadChange={setUnreadAlertsCount}
             />
+
+            {!isAdminRoute && <InstallAppPrompt />}
 
             {activeReceiptOrder && (
                 <OrderReceiptSlip order={activeReceiptOrder} onClose={() => setActiveReceiptOrder(null)} />

@@ -1,0 +1,26 @@
+{
+  "name": "Kisan SuperMall | Wholesale & Retail Hub",
+  "short_name": "Kisan Mall",
+  "description": "Shop farm fertilizers, daily kirana, and beauty products at wholesale margins with direct doorstep delivery.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "fullscreen",
+  "display_override": ["fullscreen", "standalone"],
+  "orientation": "portrait",
+  "background_color": "#0b1322",
+  "theme_color": "#065f46",
+  "icons": [
+    {
+      "src": "/WebsiteLogo.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/WebsiteLogo.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
